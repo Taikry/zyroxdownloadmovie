@@ -764,7 +764,7 @@ async def search(q: str = Query(..., min_length=1), platform: Optional[str] = Qu
                 }]
             }
 
-    # 3. Universal Search: query all platforms in parallel
+    # 3. Universal Search (or platform-filtered when platform is specified)
     async def _safe_search(fn, platform_name):
         try:
             res = await asyncio.to_thread(fn, clean_q)
@@ -774,6 +774,19 @@ async def search(q: str = Query(..., min_length=1), platform: Optional[str] = Qu
         except Exception as exc:
             print(f"[Search] {platform_name} error: {exc}")
             return []
+
+    plat_filter = (platform or "").strip().lower()
+    search_map = {
+        "hongguo": client.search_dramas,
+        "dramabox": db_client.search_dramas,
+        "iqiyi": iq_client.search_dramas,
+        "kisskh": kisskh_client.search_dramas,
+        "youku": youku_client.search_dramas,
+        "bilibili": bilibili_client.search_dramas,
+    }
+    if plat_filter in search_map:
+        res = await _safe_search(search_map[plat_filter], plat_filter)
+        return {"is_direct_drama": False, "platform": plat_filter, "results": res}
 
     results_lists = await asyncio.gather(
         _safe_search(client.search_dramas, "hongguo"),

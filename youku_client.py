@@ -478,14 +478,16 @@ class YoukuClient:
                     resp = self.session.get(url, timeout=5).json()
                     for item in resp.get("list", []):
                         play_url_str = item.get("vod_play_url", "")
-                        for ep_entry in play_url_str.split("#"):
-                            if not ep_entry or "$" not in ep_entry:
-                                continue
-                            ep_name, ep_url = ep_entry.split("$", 1)
-                            m_num = re.search(r'(\d+)', ep_name)
-                            if m_num and int(m_num.group(1)) == ep_index:
-                                if ep_url.startswith("http") and (".m3u8" in ep_url or ".mp4" in ep_url):
-                                    return ep_url
+                        for source_group in play_url_str.split("$$$"):
+                            for ep_entry in source_group.split("#"):
+                                if not ep_entry or "$" not in ep_entry:
+                                    continue
+                                ep_name, ep_url = ep_entry.split("$", 1)
+                                ep_url = ep_url.split("$$$")[0].strip()
+                                m_num = re.search(r'(\d+)', ep_name)
+                                if m_num and int(m_num.group(1)) == ep_index:
+                                    if ep_url.startswith("http") and (".m3u8" in ep_url or ".mp4" in ep_url):
+                                        return ep_url
                 except Exception:
                     continue
 
@@ -525,6 +527,10 @@ class YoukuClient:
         """Resolves Youku episode stream"""
         # 1. Direct stream url
         if video_url and (".m3u8" in video_url or ".mp4" in video_url):
+            if "$$$" in video_url:
+                m_clean = re.search(r'(https?://[^\s$"\'<>]+\.(?:m3u8|mp4)[^\s$"\'<>]*)', video_url)
+                if m_clean:
+                    return m_clean.group(1)
             return video_url
 
         # Auto-discover title from series_id if series_title is missing
