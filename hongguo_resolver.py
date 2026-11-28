@@ -57,6 +57,11 @@ def load_dotenv_file(path: Path) -> None:
 
 load_dotenv_file(Path(__file__).resolve().parent / ".env")
 
+import sys
+_LIUSHEN_DIR = Path(__file__).resolve().parent / "liushen"
+if _LIUSHEN_DIR.exists() and str(_LIUSHEN_DIR) not in sys.path:
+    sys.path.insert(0, str(_LIUSHEN_DIR))
+
 try:
     from flurl.core import core_sixgod
 except ImportError:
