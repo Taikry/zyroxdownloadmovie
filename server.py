@@ -1852,6 +1852,10 @@ def free_port(port: int = 8899):
         pass
 
 
+if os.getenv("RENDER", "").strip().lower() == "true":
+    from portal_app import app  # noqa: F401
+
+
 if __name__ == "__main__":
     import uvicorn
     free_port(8899)

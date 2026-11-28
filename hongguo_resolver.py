@@ -57,7 +57,10 @@ def load_dotenv_file(path: Path) -> None:
 
 load_dotenv_file(Path(__file__).resolve().parent / ".env")
 
-from flurl.core import core_sixgod
+try:
+    from flurl.core import core_sixgod
+except ImportError:
+    core_sixgod = None
 
 # ─── Constants ───────────────────────────────────────────────────────────────
 
@@ -170,6 +173,8 @@ def sign_json_request_with_liushen(
     url_parts = urlsplit(url)
     base_url = f"{url_parts.scheme}://{url_parts.netloc}{url_parts.path}"
     params = dict(parse_qsl(url_parts.query, keep_blank_values=True))
+    if core_sixgod is None:
+        raise RuntimeError("flurl module is not installed in this environment")
     sign_headers, sign_url = core_sixgod(
         surl=base_url,
         params=params,
