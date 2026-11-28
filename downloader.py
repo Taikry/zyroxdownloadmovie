@@ -61,11 +61,19 @@ HEADERS = {
 
 
 def get_ffmpeg_path() -> str:
-    """Find ffmpeg binary in local directory or system PATH."""
+    """Find ffmpeg binary in local directory, system PATH, or imageio-ffmpeg."""
+    import shutil
     local_ffmpeg = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ffmpeg.exe")
     if os.path.exists(local_ffmpeg):
         return local_ffmpeg
-    return "ffmpeg"
+    sys_ff = shutil.which("ffmpeg")
+    if sys_ff:
+        return sys_ff
+    try:
+        import imageio_ffmpeg
+        return imageio_ffmpeg.get_ffmpeg_exe()
+    except Exception:
+        return "ffmpeg"
 
 
 def sanitize_filename(name: str) -> str:

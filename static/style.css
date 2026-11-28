@@ -5468,4 +5468,24 @@ i.material-symbols-outlined,
   }
 }
 
+@media (max-width: 640px) {
+  .modal-card, .license-modal-card {
+    width: 96vw !important;
+    max-width: 96vw !important;
+    max-height: 92vh !important;
+    margin: 0 !important;
+  }
+  .aba-plans-grid, .pricing-inputs-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .download-drawer {
+    width: 100vw !important;
+    max-width: 100vw !important;
+  }
+  #webAccountCounterBar {
+    padding: 8px 12px !important;
+    font-size: 0.76rem !important;
+  }
+}
+
 

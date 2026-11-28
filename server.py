@@ -15,7 +15,7 @@ from pathlib import Path
 from urllib.parse import unquote
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Query, HTTPException, Body, Request
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Query, HTTPException, Body, Request, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
@@ -1108,7 +1108,7 @@ async def get_episode_video_url_alias(
 
 
 @app.post("/api/download/start")
-async def start_batch_download(payload: Dict[str, Any] = Body(...)):
+async def start_batch_download(request: Request, payload: Dict[str, Any] = Body(...)):
     """
     Starts batch download for a drama.
     Payload:
@@ -1123,12 +1123,12 @@ async def start_batch_download(payload: Dict[str, Any] = Body(...)):
         print(f"[download/start] Rejected invalid series_id: {series_id}")
         raise HTTPException(status_code=400, detail="A valid series_id is required")
 
-    # Check VIP License status
-    lic_stat = license_service.get_status()
+    # Check VIP License status (supports per-device web cookie + local desktop license.json)
+    lic_stat = _get_effective_license_status(request)
     if not lic_stat.get("licensed", False):
         raise HTTPException(
             status_code=403,
-            detail="កម្មវិធីរបស់អ្នកផុតកំណត់ VIP License ហើយ! សូមផ្ញើលេខ HWID ទៅកាន់ Telegram Bot @tkmovieai_bot ដើម្បីបន្តសុពលភាព។"
+            detail="កម្មវិធីរបស់អ្នកផុតកំណត់ VIP License ហើយ! សូមទទួល Free Trial 3 ថ្ងៃ ឬ ស្កេន Bakong KHQR ដើម្បីដោះសោរ។"
         )
 
     platform = payload.get("platform")
@@ -1232,6 +1232,19 @@ async def get_download_status():
     return download_manager.get_status()
 
 
+@app.get("/api/download/file/{task_id}")
+async def download_completed_file(task_id: str):
+    """Stream a completed MP4 file directly to any phone or PC browser for saving locally."""
+    task = download_manager.tasks.get(task_id)
+    if not task or not task.dest_path or not os.path.exists(task.dest_path):
+        raise HTTPException(status_code=404, detail="Completed video file not found")
+    return FileResponse(
+        path=task.dest_path,
+        filename=os.path.basename(task.dest_path),
+        media_type="application/octet-stream",
+    )
+
+
 @app.post("/api/system/open-folder")
 async def open_download_folder(payload: Dict[str, Any] = Body(default={})):
     folder = payload.get("folder") or download_manager.download_dir
@@ -1311,28 +1324,170 @@ async def set_update_channel(payload: Dict[str, Any] = Body(...)):
     return {"status": "success", "channel": clean}
 
 
+import hmac
+import hashlib
+import secrets
+from datetime import datetime
+from license_service import sign_license, is_valid_hwid
+
+DEVICE_HWID_COOKIE = "tk_device_hwid"
+DEVICE_LICENSE_COOKIE = "tk_license"
+
+
+def _is_remote_web_client(request: Request) -> bool:
+    if os.getenv("RENDER", "").strip().lower() == "true":
+        return True
+    host = request.headers.get("host", "").split(":")[0].strip().lower()
+    return host not in ("127.0.0.1", "localhost", "")
+
+
+def _get_or_create_device_hwid(request: Request) -> tuple[str, bool]:
+    if not _is_remote_web_client(request):
+        return license_service.hwid, False
+    cookie_hwid = request.cookies.get(DEVICE_HWID_COOKIE, "").strip().upper()
+    if is_valid_hwid(cookie_hwid):
+        return cookie_hwid, False
+    raw = secrets.token_hex(6).upper()
+    return f"TK-{raw[:4]}-{raw[4:8]}-{raw[8:12]}", True
+
+
+def _verify_key_for_hwid(hwid: str, key: str) -> Dict[str, Any]:
+    clean_hwid = (hwid or "").strip().upper()
+    clean_key = (key or "").strip().upper()
+    parts = clean_key.split("-")
+    if len(parts) != 4 or parts[0] != "TK":
+        return {"valid": False, "message": "Key មិនត្រឹមត្រូវ (Invalid format)"}
+    _, tier, expiry, sig = parts
+    expected = sign_license(clean_hwid, tier, expiry)
+    if not hmac.compare_digest(sig, expected):
+        return {"valid": False, "message": "Key មិនត្រូវជាមួយ Device ID នេះទេ (HWID Mismatch)"}
+    if expiry in ("LIFETIME", "PERMANENT"):
+        return {"valid": True, "tier": tier, "expires_at": "LIFETIME", "days_remaining": "អចិន្ត្រៃយ៍ (Lifetime)"}
+    try:
+        exp_dt = datetime.strptime(expiry, "%Y%m%d")
+        days_left = (exp_dt - datetime.now()).days + 1
+        exp_str = exp_dt.strftime("%Y-%m-%d")
+    except Exception:
+        return {"valid": False, "message": "Invalid expiry date"}
+    if days_left < 0:
+        return {"valid": False, "message": "Key នេះបានផុតកំណត់ហើយ (Key Expired)"}
+    return {"valid": True, "tier": tier, "expires_at": exp_str, "days_remaining": days_left}
+
+
+def _get_effective_license_status(request: Request) -> Dict[str, Any]:
+    if not _is_remote_web_client(request):
+        return license_service.get_status()
+
+    from portal_app import _verify_token
+    dev_hwid, _ = _get_or_create_device_hwid(request)
+    lic_cookie = request.cookies.get(DEVICE_LICENSE_COOKIE, "")
+    payload = _verify_token(lic_cookie)
+    if payload and payload.get("hwid") == dev_hwid:
+        v = _verify_key_for_hwid(dev_hwid, payload.get("key", ""))
+        if v.get("valid"):
+            is_trial = v["tier"] == "TRIAL"
+            return {
+                "licensed": True,
+                "is_vip": True,
+                "tier": v["tier"],
+                "hwid": dev_hwid,
+                "expires_at": v["expires_at"],
+                "days_remaining": v["days_remaining"],
+                "status_text": f"សកម្ម ({v['tier']})",
+                "is_trial": is_trial,
+            }
+    return {
+        "licensed": False,
+        "is_vip": False,
+        "tier": "FREE",
+        "hwid": dev_hwid,
+        "status_text": "គ្មានអាជ្ញាប័ណ្ណ (Not Licensed)",
+        "is_trial": False,
+    }
+
+
 @app.get("/api/license/status")
-async def get_license_status():
-    """Retrieve HWID and license activation status."""
-    return license_service.get_status()
+async def get_license_status(request: Request, response: Response):
+    """Retrieve per-device HWID and license activation status."""
+    if not _is_remote_web_client(request):
+        return license_service.get_status()
+    dev_hwid, is_new = _get_or_create_device_hwid(request)
+    status = _get_effective_license_status(request)
+    status["hwid"] = dev_hwid
+    if is_new:
+        from portal_app import _is_https_request
+        response.set_cookie(
+            key=DEVICE_HWID_COOKIE,
+            value=dev_hwid,
+            max_age=365 * 86400,
+            httponly=True,
+            samesite="lax",
+            secure=_is_https_request(request),
+            path="/",
+        )
+    return status
 
 
 @app.post("/api/license/activate")
-async def activate_license(payload: Dict[str, Any] = Body(...)):
-    """Activate customer license key."""
-    key = payload.get("key", "").strip()
+async def activate_license(request: Request, payload: Dict[str, Any] = Body(...)):
+    """Activate customer license key for local desktop or remote phone/PC browser."""
+    key = str(payload.get("key", "")).strip()
     if not key:
         raise HTTPException(status_code=400, detail="License key is required")
-    res = license_service.activate_key(key)
-    return res
+
+    if not _is_remote_web_client(request):
+        return license_service.activate_key(key)
+
+    dev_hwid, is_new = _get_or_create_device_hwid(request)
+    target_hwid = str(payload.get("hwid", "")).strip().upper() or dev_hwid
+    v = _verify_key_for_hwid(target_hwid, key)
+    if not v.get("valid"):
+        return {"success": False, "message": v.get("message", "Invalid key")}
+
+    from portal_app import _sign_token, _is_https_request
+    import time
+    signed = _sign_token({
+        "hwid": target_hwid,
+        "key": key.upper(),
+        "exp": time.time() + 365 * 86400,
+    })
+    out = JSONResponse({
+        "success": True,
+        "tier": v["tier"],
+        "hwid": target_hwid,
+        "expires_at": v["expires_at"],
+        "days_remaining": v["days_remaining"],
+        "message": "បានដោះសោជោគជ័យ! (License Activated Successfully!)",
+    })
+    if is_new or target_hwid != dev_hwid:
+        out.set_cookie(
+            key=DEVICE_HWID_COOKIE,
+            value=target_hwid,
+            max_age=365 * 86400,
+            httponly=True,
+            samesite="lax",
+            secure=_is_https_request(request),
+            path="/",
+        )
+    out.set_cookie(
+        key=DEVICE_LICENSE_COOKIE,
+        value=signed,
+        max_age=365 * 86400,
+        httponly=True,
+        samesite="lax",
+        secure=_is_https_request(request),
+        path="/",
+    )
+    return out
 
 
 # ─── Bakong Open API & ABA PayWay KHQR Payment Endpoints ─────────────────
 
 @app.post("/api/payway/create")
-async def payway_create_payment(payload: Dict[str, Any] = Body(...)):
+async def payway_create_payment(request: Request, payload: Dict[str, Any] = Body(...)):
     """Creates a Bakong Open API KHQR (or ABA PayWay fallback) purchase transaction."""
-    hwid = payload.get("hwid", "").strip() or license_service.hwid
+    dev_hwid, _ = _get_or_create_device_hwid(request)
+    hwid = payload.get("hwid", "").strip().upper() or dev_hwid
     plan_days = int(payload.get("plan_days", 30))
     provider = payload.get("provider")
     loop = asyncio.get_running_loop()

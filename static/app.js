@@ -2741,6 +2741,12 @@ function renderDownloadStatus(data) {
             <span class="material-symbols-outlined">close</span>
           </button>
         ` : ''}
+        ${task.status === 'completed' ? `
+          <a href="/api/download/file/${encodeURIComponent(task.task_id)}" download style="background: rgba(6, 182, 212, 0.16); border: 1px solid rgba(6, 182, 212, 0.45); color: #38bdf8; border-radius: 6px; padding: 2px 8px; font-size: 11px; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; font-weight: 600;">
+            <span class="material-symbols-outlined" style="font-size: 13px;">download</span>
+            <span>Save MP4</span>
+          </a>
+        ` : ''}
         ${task.status === 'error' || task.status === 'cancelled' ? `
           <button class="task-retry-btn" title="ព្យាយាមទាញយកឡើងវិញ" onclick="retryTask('${task.task_id}')" style="background: rgba(0, 234, 116, 0.15); border: 1px solid rgba(0, 234, 116, 0.4); color: #00ea74; border-radius: 6px; padding: 2px 8px; font-size: 11px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">
             <span class="material-symbols-outlined" style="font-size: 13px;">refresh</span>
@@ -3621,8 +3627,16 @@ function showAbaPaymentSuccess(data) {
 
   showToast('🎉 ការទូទាត់ជោគជ័យ! ប្រព័ន្ធបានបង្កើត License Key និងដោះសោ VIP ជូនរួចរាល់!', 'success');
 
-  // Automatically refresh license state on main app
-  checkLicenseStatus();
+  // Ensure per-device browser cookie is activated on remote phones/PCs
+  if (data.key) {
+    fetch('/api/license/activate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key: data.key, hwid: data.hwid || cachedLicenseStatus?.hwid || '' })
+    }).then(() => checkLicenseStatus()).catch(() => checkLicenseStatus());
+  } else {
+    checkLicenseStatus();
+  }
 }
 
 async function simulateCurrentAbaPayment() {
@@ -3893,7 +3907,7 @@ async function submitActivateLicense() {
     const res = await fetch('/api/license/activate', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ key })
+      body: JSON.stringify({ key, hwid: cachedLicenseStatus?.hwid || '' })
     });
     const data = await res.json();
     if (data && data.success) {
