@@ -331,10 +331,30 @@ class HongguoClient:
 
             sd = page_data["seriesDetail"]
             series_name = sd.get("series_name") or f"Series_{series_id}"
-            vids = sd.get("vid_list", [])
+            vids = list(sd.get("vid_list", []))
+            total_cnt = int(sd.get("episode_cnt") or len(vids))
             cover = sd.get("series_cover") or ""
             intro = sd.get("series_intro") or ""
             accessible_cnt = int(sd.get("accessible_episode_cnt", 3))
+
+            # If web page only exposes preview vid_list (< total_cnt), fetch full catalog via Android API
+            full_video_list = []
+            if len(vids) < total_cnt and getattr(hongguo_resolver, "core_sixgod", None) is not None:
+                try:
+                    dk = hongguo_resolver.get_device_keys()
+                    iid, did = dk.get("install_id", ""), dk.get("device_id", "")
+                    api_url = (
+                        f"https://api5-normal-sinfonlineb.fqnovel.com/novel/player/video_detail/v1/"
+                        f"?series_id={series_id}&iid={iid}&device_id={did}&aid=8662&app_name=novelread"
+                        f"&version_code=71332&version_name=7.1.3.32&device_platform=android&os=android"
+                    )
+                    surl, shdr, _ = hongguo_resolver.sign_json_request_with_liushen(api_url, {}, dk)
+                    api_res = self.session.get(surl, headers=shdr, timeout=12)
+                    if api_res.status_code == 200:
+                        vd = api_res.json().get("data", {}).get("video_data", {})
+                        full_video_list = vd.get("video_list") or []
+                except Exception as exc:
+                    print(f"[HongguoClient] Full episode catalog fallback warning: {exc}")
 
             tags = []
             for t in (sd.get("tags") or sd.get("category_list") or []):
@@ -344,17 +364,31 @@ class HongguoClient:
                     tags.append(t.strip())
 
             episodes = []
-            for i, vid in enumerate(vids):
-                is_free = (i < accessible_cnt)
-                episodes.append({
-                    "index": i + 1,
-                    "vid": str(vid),
-                    "series_id": str(series_id),
-                    "title": f"Episode {i + 1:02d}",
-                    "is_accessible": True,  # All episodes are downloadable via VIP resolver!
-                    "is_free": is_free,
-                    "is_vip": not is_free,
-                })
+            if full_video_list and len(full_video_list) > len(vids):
+                for i, ep_item in enumerate(full_video_list):
+                    ep_vid = str(vids[i]) if i < len(vids) else str(ep_item.get("vid", ""))
+                    is_free = (i < accessible_cnt)
+                    episodes.append({
+                        "index": i + 1,
+                        "vid": ep_vid,
+                        "series_id": str(series_id),
+                        "title": f"Episode {i + 1:02d}",
+                        "is_accessible": True,
+                        "is_free": is_free,
+                        "is_vip": not is_free,
+                    })
+            else:
+                for i, vid in enumerate(vids):
+                    is_free = (i < accessible_cnt)
+                    episodes.append({
+                        "index": i + 1,
+                        "vid": str(vid),
+                        "series_id": str(series_id),
+                        "title": f"Episode {i + 1:02d}",
+                        "is_accessible": True,  # All episodes are downloadable via VIP resolver!
+                        "is_free": is_free,
+                        "is_vip": not is_free,
+                    })
 
             return {
                 "series_id": str(series_id),
@@ -362,7 +396,7 @@ class HongguoClient:
                 "cover": cover,
                 "intro": intro,
                 "tags": tags[:6],
-                "episode_count": len(vids),
+                "episode_count": len(episodes),
                 "accessible_count": accessible_cnt,
                 "episodes": episodes
             }
