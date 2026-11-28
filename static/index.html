@@ -1,0 +1,1530 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="no-referrer">
+  <title>Taikry-Movies Downloader | Ultimate Cinema & VIP Short Drama Downloader</title>
+  
+  <!-- Fonts: Outfit (modern display) + Plus Jakarta Sans + Khmer Kantumruy Pro & Noto Sans Khmer & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Kantumruy+Pro:wght@400;500;600;700&family=Noto+Sans+Khmer:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- Google Material Symbols Icons -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
+  
+  <link rel="icon" type="image/png" href="/static/logo.png">
+  <link rel="apple-touch-icon" href="/static/logo.png">
+  <link rel="stylesheet" href="/static/style.css?v=33.5">
+  <script>
+    function openLicenseModal(tab) {
+      tab = tab || 'aba';
+      var m = document.getElementById('licenseModal');
+      if (m) {
+        m.style.display = 'flex';
+      }
+      if (window.switchLicenseTab) {
+        window.switchLicenseTab(tab);
+      }
+      if (window.checkLicenseStatus) {
+        window.checkLicenseStatus();
+      }
+      if (window.loadPaywayConfig) {
+        window.loadPaywayConfig();
+      }
+    }
+    function closeLicenseModal() {
+      var m = document.getElementById('licenseModal');
+      if (m) {
+        m.style.display = 'none';
+      }
+    }
+    function checkUrlAutoOpen() {
+      if (window.location.search.indexOf('vip=1') !== -1 || window.location.hash === '#license' || window.location.hash === '#aba') {
+        openLicenseModal('aba');
+      }
+    }
+    window.addEventListener('DOMContentLoaded', checkUrlAutoOpen);
+    window.addEventListener('load', checkUrlAutoOpen);
+  </script>
+</head>
+<body>
+  <!-- Ambient Floating Glow Atmosphere Elements -->
+  <div class="ambient-glow ambient-glow-1"></div>
+  <div class="ambient-glow ambient-glow-2"></div>
+  <div class="ambient-glow ambient-glow-3"></div>
+
+  <!-- Top Navigation Bar (2-Tier Sleek Cinema Layout) -->
+  <header class="navbar">
+    <!-- Row 1: Brand Logo, Central Search Box, and Action Tools -->
+    <div class="nav-main-row">
+      <div class="nav-container">
+        <!-- Brand Logo -->
+        <div class="nav-left">
+          <a href="/" class="brand-logo" title="Taikry-Movies VIP-AI Downloader">
+            <!-- Animated Circle Text with Logo Emblem in Navbar -->
+            <div class="nav-logo-badge">
+              <svg class="nav-circle-text-svg" viewBox="0 0 100 100" xmlns:xlink="http://www.w3.org/1999/xlink">
+                <defs>
+                  <path id="navCirclePath" d="M 50, 50 m -40, 0 a 40,40 0 1,1 80,0 a 40,40 0 1,1 -80,0" fill="none" />
+                </defs>
+                <text class="nav-circle-svg-text">
+                  <textPath href="#navCirclePath" xlink:href="#navCirclePath" startOffset="0%" textLength="245" lengthAdjust="spacingAndGlyphs">
+                    ★ TAIKRY-MOVIES ★ VIP-AI PRO ★
+                  </textPath>
+                </text>
+              </svg>
+              <div class="nav-logo-img-wrap">
+                <img src="/static/logo.png" alt="Taikry-Movies" class="nav-logo-img" />
+              </div>
+            </div>
+            <div class="brand-text">
+              <span class="brand-title animated-gradient-text">TAIKRY-MOVIES</span>
+              <span class="brand-subtitle">VIP-AI • Downloader Pro</span>
+            </div>
+          </a>
+        </div>
+
+        <!-- Center Search & URL Input Bar -->
+        <div class="nav-center">
+          <div class="search-box">
+            <span class="material-symbols-outlined search-icon">search</span>
+            <input 
+              type="text" 
+              id="searchInput" 
+              placeholder="បិទភ្ជាប់ Link (Youku / Bilibili / KissKH / WeTV / iQIYI / DramaBox / Hongguo) ឬ វាយឈ្មោះរឿង..."
+              autocomplete="off"
+            />
+            <button id="searchClearBtn" class="search-clear-btn" style="display: none;">
+              <span class="material-symbols-outlined">close</span>
+            </button>
+            <button id="searchActionBtn" class="search-btn">
+              <span>វិភាគ / ស្វែងរក</span>
+              <span class="material-symbols-outlined">arrow_forward</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Right Action Controls -->
+        <div class="nav-right">
+          <!-- Multi-Theme Switcher Button -->
+          <button id="themeSwitcherBtn" class="nav-btn theme-nav-btn" onclick="openThemeModal()" title="ប្តូរស្ទីលពណ៌ (Theme Switcher)">
+            <span class="material-symbols-outlined theme-icon-rotate">palette</span>
+            <span class="nav-btn-label" id="currentThemeLabel">ស្ទីលពណ៌</span>
+            <span class="theme-color-indicator" id="themeColorDot"></span>
+          </button>
+
+          <button id="openCookiesModalBtn" class="nav-btn cookies-nav-btn" onclick="openCookiesModal()" title="គ្រប់គ្រង Cookies សម្រាប់ iQIYI VIP">
+            <span class="material-symbols-outlined" style="color: #00ea74;">cookie</span>
+            <span class="nav-btn-label">iQIYI VIP</span>
+            <span id="cookiesStatusDot" class="status-dot-active" style="display:none; width:7px; height:7px; border-radius:50%; background:#00ea74; margin-left:4px;"></span>
+          </button>
+
+          <!-- Khmer AI Subtitle Studio Button -->
+          <button id="openSubtitleModalBtn" class="nav-btn subtitle-nav-btn" onclick="openSubtitleStudioModal()" title="ប្រព័ន្ធបកប្រែ Subtitle ខ្មែរ (Khmer Subtitle AI Studio)">
+            <span class="material-symbols-outlined" style="color: #38bdf8;">subtitles</span>
+            <span class="nav-btn-label">Subtitle ខ្មែរ</span>
+          </button>
+
+          <button id="openFolderModalBtn" class="nav-btn folder-nav-btn" title="ប្តូរ ឬ បើកថតរក្សាទុកវីដេអូ">
+            <span class="material-symbols-outlined">folder</span>
+            <span class="nav-btn-label" id="navFolderLabel">Downloads</span>
+          </button>
+
+          <!-- VIP License Button -->
+          <button id="openLicenseModalBtn" class="nav-btn license-nav-btn" onclick="openLicenseModal()" title="គ្រប់គ្រងអាជ្ញាប័ណ្ណ (License & VIP Status)">
+            <span class="material-symbols-outlined" style="color: #f59e0b;">workspace_premium</span>
+            <span class="nav-btn-label" id="navLicenseLabel">VIP</span>
+          </button>
+
+          <!-- Version & Auto-Update Check Button -->
+          <button id="checkUpdateBtn" class="nav-btn update-nav-btn" onclick="checkAppUpdate(true)" title="ពិនិត្យមើលកំណែអាប់ដេតថ្មី (Check for Updates)" style="position: relative;">
+            <span class="material-symbols-outlined" id="updateNavIcon">sync</span>
+            <span class="nav-btn-label" id="navVersionBadge">v31.0</span>
+            <span id="updateAlertDot" class="update-pulse-dot" style="display: none;"></span>
+          </button>
+
+          <button id="toggleDrawerBtn" class="nav-btn primary-drawer-btn" title="បញ្ជីទាញយក">
+            <span class="material-symbols-outlined">download</span>
+            <span>ទាញយក</span>
+            <span id="activeCountBadge" class="badge-count" style="display: none;">0</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Row 2: Dedicated Platform & Category Quick Tabs -->
+    <div class="nav-sub-row">
+      <div class="subnav-container">
+        <nav class="nav-links">
+          <button class="nav-tab active" data-cat="all">🔥 រឿងភាគ Hongguo</button>
+          <button class="nav-tab" data-cat="youku">优酷 Youku</button>
+          <button class="nav-tab" data-cat="bilibili">哔哩哔哩 Bilibili</button>
+          <button class="nav-tab" data-cat="kisskh">🇰🇷 KissKH (កូរ៉េ/ចិន/Anime)</button>
+          <button class="nav-tab" data-cat="wetv">💚 WeTV VIP</button>
+          <button class="nav-tab" data-cat="iqiyi">🥝 iQIYI VIP</button>
+          <button class="nav-tab" data-cat="dramabox">📦 DramaBox VIP</button>
+          <button class="nav-tab" data-cat="real-drama">🎬 រឿងភាគមនុស្សពិត</button>
+          <button class="nav-tab" data-cat="comic-drama">🎨 គំនូរជីវចល</button>
+          <button class="nav-tab" data-cat="ai-drama">🤖 រឿងភាគ AI</button>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Showcase Container -->
+  <main class="main-content">
+    <!-- Spotlight / Hero Banner -->
+    <section class="hero-banner">
+      <div class="hero-content">
+        <!-- Floating Ambient Particles inside hero -->
+        <div class="hero-glow-orb hero-glow-orb-cyan"></div>
+        <div class="hero-glow-orb hero-glow-orb-purple"></div>
+
+        <div class="hero-showcase-grid">
+          <!-- Left Column: Title & Controls -->
+          <div class="hero-showcase-left">
+            <div class="hero-tag glowing-pill">
+              <span class="beacon-dot"></span>
+              <span class="hero-tag-text">TAIKRY-MOVIES VIP-AI DOWNLOADER</span>
+              <span class="pill-badge-pro">PRO v17.0</span>
+            </div>
+
+            <h1 class="hero-title">
+              <span class="animated-gradient-text hero-title-brand">Taikry-Movies</span>
+              <span class="hero-title-main">Downloader</span>
+            </h1>
+
+            <!-- Dynamic Typing Animated Subtitle -->
+            <div class="hero-dynamic-subtitle">
+              <span class="subtitle-static">ទាញយកវីដេអូរឿងភាគ Full HD / 1080P VIP ដោះសោ 100% ពី </span>
+              <span id="dynamicTypewriter" class="typewriter-text">Hongguo Duanju 🎬</span>
+              <span class="typewriter-cursor">|</span>
+            </div>
+
+            <p class="hero-desc">
+              ម៉ាស៊ីនទាញយកកម្រិតខ្ពស់ Multi-threaded Turbo Engine គាំទ្រការទាញយកកម្រិត Full HD/MP4 គ្រប់ភាគទាំងអស់ពី Hongguo, DramaBox, iQIYI, ReelShort & ShortTV រក្សាទុកដោយស្វ័យប្រវត្តក្នុង Drive D:\ ជាមួយមុខងារ Decryption និង Video Preview ផ្ទាល់។
+            </p>
+
+            <!-- Feature Perks Ribbon -->
+            <div class="hero-perks-ribbon">
+              <div class="hero-perk-item">
+                <span class="material-symbols-outlined perk-icon text-cyan">bolt</span>
+                <span>Turbo Multi-Thread Speed</span>
+              </div>
+              <div class="hero-perk-item">
+                <span class="material-symbols-outlined perk-icon text-gold">lock_open</span>
+                <span>Full VIP Decrypt & CENC Bypass</span>
+              </div>
+              <div class="hero-perk-item">
+                <span class="material-symbols-outlined perk-icon text-green">hd</span>
+                <span>1080P / HD MP4 Universal</span>
+              </div>
+              <div class="hero-perk-item">
+                <span class="material-symbols-outlined perk-icon text-purple">play_circle</span>
+                <span>Instant In-App Preview</span>
+              </div>
+            </div>
+
+            <div class="hero-actions">
+              <button class="btn btn-primary btn-glow-pulse" onclick="focusSearch()">
+                <span class="material-symbols-outlined">link</span>
+                <span>បិទភ្ជាប់ Link ដើម្បីទាញយក</span>
+              </button>
+              <button class="btn btn-secondary" onclick="openDownloadFolder()">
+                <span class="material-symbols-outlined">folder_open</span>
+                <span>បើកថតរក្សាទុកវីដេអូ</span>
+              </button>
+              <button id="heroAbaPayBtn" class="btn btn-aba-hero" onclick="openLicenseModal('aba')" style="background: linear-gradient(135deg, #e21a22 0%, #004b87 100%); color: #fff; font-weight: 700; border: 1px solid rgba(255,255,255,0.25); box-shadow: 0 4px 16px rgba(226, 26, 34, 0.4); display: flex; align-items: center; gap: 6px;">
+                <span class="material-symbols-outlined">qr_code_scanner</span>
+                <span>💳 ទិញ VIP ABA KHQR</span>
+              </button>
+              <button class="btn btn-cookies-hero" onclick="openCookiesModal()">
+                <span class="material-symbols-outlined" style="color:#00ea74;">cookie</span>
+                <span>គ្រប់គ្រង iQIYI VIP</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Right Column: Official Logo with Animated Rotating Circle Text -->
+          <div class="hero-showcase-right">
+            <div class="hero-logo-container">
+              <!-- Golden Ambient Halo -->
+              <div class="hero-logo-halo"></div>
+              <div class="hero-logo-pulsing-ring"></div>
+
+              <!-- Rotating Circular Animated Text SVG -->
+              <svg class="hero-circle-text-svg" viewBox="0 0 260 260" xmlns:xlink="http://www.w3.org/1999/xlink">
+                <defs>
+                  <path id="heroCirclePath" d="M 130, 130 m -108, 0 a 108,108 0 1,1 216,0 a 108,108 0 1,1 -216,0" fill="none" />
+                </defs>
+                <text class="hero-circle-svg-text">
+                  <textPath href="#heroCirclePath" xlink:href="#heroCirclePath" startOffset="0%" textLength="670" lengthAdjust="spacingAndGlyphs">
+                    ★ TAIKRY-MOVIES ★ VIP-AI DOWNLOADER PRO ★ 4K HD QUALITY ★
+                  </textPath>
+                </text>
+              </svg>
+
+              <!-- Central Circular Logo Emblem Badge -->
+              <div class="hero-logo-emblem">
+                <img src="/static/logo.png" alt="Taikry-Movies VIP-AI Downloader Pro" class="hero-logo-badge-img" />
+                <div class="hero-logo-glass-sheen"></div>
+              </div>
+            </div>
+
+            <!-- Logo Info Caption Badge -->
+            <div class="hero-logo-meta-capsule">
+              <span class="capsule-live-dot"></span>
+              <span class="capsule-text">VIP-AI ENGINE CERTIFIED • PRO 2026</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Search Results Section (Hidden until search occurs) -->
+    <section id="searchResultsSection" class="section-container" style="display: none;">
+      <div class="section-header">
+        <div class="section-title-wrap">
+          <h2 class="section-title">លទ្ធផលស្វែងរក <span id="searchQueryLabel"></span></h2>
+          <span class="section-badge" id="searchResultCount">0 រឿង</span>
+        </div>
+        <button class="btn-text-close" onclick="closeSearchResults()">
+          <span class="material-symbols-outlined">close</span>
+          <span>បិទការស្វែងរក</span>
+        </button>
+      </div>
+      <div id="searchGrid" class="drama-grid"></div>
+    </section>
+
+    <!-- Dynamic Showcase Sections -->
+    <div id="sectionsWrapper">
+      <!-- Loading Skeleton Placeholder -->
+      <div class="skeleton-loader" id="pageSkeleton">
+        <div class="skeleton-header"></div>
+        <div class="skeleton-grid">
+          <div class="skeleton-card"></div>
+          <div class="skeleton-card"></div>
+          <div class="skeleton-card"></div>
+          <div class="skeleton-card"></div>
+          <div class="skeleton-card"></div>
+          <div class="skeleton-card"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Site Footer Branding -->
+  <footer class="site-footer">
+    <div class="footer-container">
+      <div class="footer-brand">
+        <div class="footer-logo-wrap">
+          <img src="/static/logo.png" alt="Taikry-Movies" class="footer-logo-img" />
+        </div>
+        <div>
+          <div class="footer-brand-title animated-gradient-text">TAIKRY-MOVIES VIP-AI DOWNLOADER PRO</div>
+          <div class="footer-brand-sub">Professional Multi-Platform VIP Cinema & Short Drama Batch Engine • 100% Full VIP Unlocked</div>
+        </div>
+      </div>
+      <div class="footer-badges">
+        <span class="footer-chip"><span class="material-symbols-outlined">bolt</span> Turbo Speed</span>
+        <span class="footer-chip"><span class="material-symbols-outlined">hd</span> 1080P Full HD</span>
+        <span class="footer-chip"><span class="material-symbols-outlined">verified</span> VIP Auto-Decrypt</span>
+        <span class="footer-chip"><span class="material-symbols-outlined">lock_open</span> No DRM Lock</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Drama Detail & Batch Download Modal -->
+  <div id="dramaModal" class="modal-overlay" style="display: none;">
+    <div class="modal-dialog">
+      <button class="modal-close-btn" onclick="closeDramaModal()">
+        <span class="material-symbols-outlined">close</span>
+      </button>
+
+      <div class="modal-body">
+        <!-- Hero Details Bar -->
+        <div class="modal-hero">
+          <div class="modal-poster-wrap">
+            <img id="modalCover" src="" alt="Drama Poster" class="modal-poster" />
+            <div id="modalBadge" class="modal-poster-badge">គ្រប់ភាគ</div>
+          </div>
+
+          <div class="modal-info">
+            <h2 id="modalTitle" class="modal-title">ចំណងជើងរឿង</h2>
+            
+            <div class="modal-meta-row">
+              <span id="modalPlatformBadge" class="meta-pill platform">Hongguo</span>
+              <span id="modalEpCountBadge" class="meta-pill highlight">250 ភាគសរុប</span>
+              <span id="modalVipBadge" class="meta-pill vip">ដោះសោគ្រប់ភាគទាំងអស់ 100%</span>
+              <span class="meta-pill">HD 720P/1080P</span>
+            </div>
+
+            <div id="modalTags" class="modal-tags-row"></div>
+
+            <p id="modalIntro" class="modal-intro"></p>
+
+            <!-- Save Destination Indicator & Change Button -->
+            <div class="modal-folder-row">
+              <span class="folder-pin-label">
+                <span class="material-symbols-outlined">location_on</span>
+                <span>រក្សាទុកនៅ:</span>
+              </span>
+              <span id="modalFolderDisplay" class="folder-path-display" title="ទីតាំងផ្ទុកវីដេអូ">D:\...</span>
+              <button class="btn-change-folder" onclick="openFolderModal()">
+                <span class="material-symbols-outlined">drive_file_rename_outline</span>
+                <span>ប្តូរ Folder</span>
+              </button>
+            </div>
+
+            <!-- Quick Action Bar -->
+            <div class="modal-batch-actions">
+              <button id="btnDownloadAll" class="btn btn-download-all">
+                <span class="material-symbols-outlined">bolt</span>
+                <div class="btn-label-group">
+                  <span class="btn-main-text">ទាញយកគ្រប់ភាគទាំងអស់ (Download All)</span>
+                  <span id="btnDownloadAllSub" class="btn-sub-text">ទាញយកគ្រប់ភាគក្នុងពេលតែមួយ</span>
+                </div>
+              </button>
+
+              <button id="btnDownloadSelected" class="btn btn-secondary">
+                <span class="material-symbols-outlined">check_box</span>
+                <span>ទាញយកភាគដែលបានជ្រើស (<span id="selectedCountText">0</span>)</span>
+              </button>
+
+              <button id="btnBatchKhmerSub" class="btn btn-sub-batch" onclick="batchExtractDramaSubtitles()" title="ទាញយក និង បកប្រែ Subtitle ខ្មែរគ្រប់ភាគ">
+                <span class="material-symbols-outlined">subtitles</span>
+                <div class="btn-label-group">
+                  <span class="btn-main-text">ទាញយក Subtitle ខ្មែរ (.srt)</span>
+                  <span class="btn-sub-text">បកប្រែជាភាសាខ្មែរស្វ័យប្រវត្ត</span>
+                </div>
+              </button>
+
+              <button id="btnBatchKhmerDub" class="btn btn-dub-batch" onclick="openDubbingForActiveDrama()" title="បញ្ចូលសំឡេងនិយាយខ្មែរ AI (Khmer AI Dubbing)">
+                <span class="material-symbols-outlined">mic</span>
+                <div class="btn-label-group">
+                  <span class="btn-main-text">🎙️ បញ្ចូលសំឡេងខ្មែរ (AI Dub)</span>
+                  <span class="btn-sub-text">និយាយខ្មែរពិរោះបែបធម្មជាតិ</span>
+                </div>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Download Preferences Toolbar -->
+        <div class="modal-toolbar">
+          <div class="toolbar-left">
+            <span class="toolbar-label">ជ្រើសរើសភាគ:</span>
+            <button class="chip-btn" onclick="selectAllEpisodes(true)">ជ្រើសទាំងអស់</button>
+            <button class="chip-btn" onclick="selectAllEpisodes(false)">ដោះទាំងអស់</button>
+            <button class="chip-btn" onclick="selectRangeEpisodes(1, 50)">1 - 50 ភាគ</button>
+            <button class="chip-btn" onclick="selectRangeEpisodes(51, 100)">51 - 100 ភាគ</button>
+          </div>
+
+          <div class="toolbar-right">
+            <div class="thread-selector">
+              <span class="toolbar-label">ល្បឿន (Threads):</span>
+              <select id="workerSelect" class="styled-select">
+                <option value="2">2 ភាគព្រមគ្នា</option>
+                <option value="4" selected>4 ភាគព្រមគ្នា (លឿន)</option>
+                <option value="6">6 ភាគព្រមគ្នា (លឿនខ្លាំង)</option>
+                <option value="8">8 ភាគព្រមគ្នា (Max Turbo)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Episode Tiles Grid -->
+        <div class="episode-section">
+          <div class="episode-header">
+            <span class="episode-title">បញ្ជីភាគនីមួយៗ (ចុចដើម្បីជ្រើសរើស ឬ មើល Preview):</span>
+            <span class="episode-selected-stat" id="episodeSelectedStat">បានជ្រើស 0 / 0 ភាគ</span>
+          </div>
+
+          <div id="modalEpisodeGrid" class="episode-grid"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- In-App Video Preview Player Modal -->
+  <div id="playerModal" class="modal-overlay" style="display: none;">
+    <div class="player-dialog player-dialog-enhanced">
+      <div class="player-header">
+        <div class="player-header-title-wrap">
+          <h3 id="playerTitle" class="player-title">ទស្សនា Preview</h3>
+          <span id="playerSubBadge" class="badge-sub-status">ស្កេន Subtitle...</span>
+        </div>
+        <button class="modal-close-btn" onclick="closePlayerModal()">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+      <div class="player-body">
+        <div class="video-container">
+          <video id="videoPlayer" controls autoplay class="video-element" crossorigin="anonymous">
+            <!-- Dynamically injected <track> for subtitles -->
+          </video>
+        </div>
+
+        <!-- Subtitle Control Bar under player -->
+        <div class="player-sub-bar">
+          <div class="sub-bar-left">
+            <div class="sub-select-wrap">
+              <span class="material-symbols-outlined sub-icon">subtitles</span>
+              <label for="playerSubSelect">Subtitle:</label>
+              <select id="playerSubSelect" class="styled-select sub-select" onchange="switchPlayerSubtitle(this.value)">
+                <option value="off">បិទ (Off)</option>
+              </select>
+            </div>
+          </div>
+          <div class="sub-bar-right">
+            <button id="btnPlayerExtractSub" class="btn-sub-pill" onclick="autoExtractCurrentPlayerSub()" title="ទាញយក និង បកប្រែជាភាសាខ្មែរ">
+              <span class="material-symbols-outlined">translate</span>
+              <span>បង្កើត Subtitle ខ្មែរ</span>
+            </button>
+            <button id="btnPlayerDubbing" class="btn-sub-pill dub-pill" onclick="triggerPlayerDubbing()" title="បញ្ចូលសំឡេងនិយាយខ្មែរ AI ទៅក្នុងវីដេអូ">
+              <span class="material-symbols-outlined">mic</span>
+              <span>🎙️ និយាយខ្មែរ AI</span>
+            </button>
+            <button id="btnPlayerDownloadSrt" class="btn-sub-pill outline" onclick="downloadCurrentSrt()" title="ទាញយកឯកសារ .SRT">
+              <span class="material-symbols-outlined">file_download</span>
+              <span>ទាញយក .SRT</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Download Manager Slide Drawer -->
+  <div id="downloadDrawer" class="drawer-overlay" style="display: none;">
+    <div class="drawer-panel">
+      <!-- Drawer Header -->
+      <div class="drawer-header">
+        <div class="drawer-header-left">
+          <div class="drawer-header-logo-wrap">
+            <img src="/static/logo.png" alt="Taikry-Movies" class="drawer-header-logo" />
+          </div>
+          <div>
+            <h3 class="drawer-title">មជ្ឈមណ្ឌលទាញយក (Download Center)</h3>
+            <span id="drawerOverallSpeed" class="drawer-subtitle">0.0 MB/s | 0 Active</span>
+          </div>
+        </div>
+        <button class="modal-close-btn" onclick="toggleDownloadDrawer(false)">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+
+      <!-- Drawer Global Batch Progress -->
+      <div class="drawer-summary">
+        <div class="summary-meta">
+          <span class="summary-label">វឌ្ឍនភាពសរុប (Overall Progress)</span>
+          <span id="drawerOverallPercent" class="summary-value">0%</span>
+        </div>
+        <div class="progress-bar-track">
+          <div id="drawerOverallProgressBar" class="progress-bar-fill" style="width: 0%;"></div>
+        </div>
+        <div class="summary-counts">
+          <span id="drawerCountTotal">សរុប: 0</span>
+          <span id="drawerCountCompleted" class="text-success">ជោគជ័យ: 0</span>
+          <span id="drawerCountActive" class="text-accent">កំពុងទាញ: 0</span>
+          <span id="drawerCountQueued">ក្នុងជួរ: 0</span>
+          <span id="drawerCountFailed" class="text-danger" style="display: none; font-weight: 700;">បរាជ័យ: 0</span>
+        </div>
+      </div>
+
+      <!-- Current Save Location Bar in Drawer -->
+      <div class="drawer-folder-bar">
+        <div class="drawer-folder-info">
+          <span class="material-symbols-outlined drawer-folder-icon">location_on</span>
+          <span id="drawerFolderPath" class="drawer-folder-path" title="ទីតាំងផ្ទុកវីដេអូ">D:\...</span>
+        </div>
+        <button class="btn-drawer-change-folder" onclick="openFolderModal()">ប្តូរ</button>
+      </div>
+
+      <!-- Drawer Controls -->
+      <div class="drawer-actions-bar">
+        <button id="btnRetryFailed" class="drawer-btn" onclick="retryAllFailedDownloads()" style="display: none; background: rgba(255, 170, 0, 0.15); border-color: rgba(255, 170, 0, 0.4); color: #ffaa00;" title="ទាញយកភាគដែលបានបរាជ័យឡើងវិញទាំងអស់">
+          <span class="material-symbols-outlined">refresh</span>
+          <span>ទាញយកឡើងវិញ (<span id="retryFailedCount">0</span>)</span>
+        </button>
+
+        <button id="btnPauseResume" class="drawer-btn" onclick="togglePauseDownloads()">
+          <span class="material-symbols-outlined" id="pauseIcon">pause</span>
+          <span id="pauseLabel">ផ្អាក</span>
+        </button>
+
+        <button class="drawer-btn" onclick="openDownloadFolder()">
+          <span class="material-symbols-outlined">folder</span>
+          <span>បើកថត</span>
+        </button>
+
+        <button class="drawer-btn text-danger" onclick="cancelAllDownloads()">
+          <span class="material-symbols-outlined">stop</span>
+          <span>បញ្ឈប់ទាំងអស់</span>
+        </button>
+
+        <button class="drawer-btn" onclick="clearCompletedDownloads()">
+          <span class="material-symbols-outlined">delete</span>
+          <span>សម្អាត</span>
+        </button>
+      </div>
+
+      <!-- Individual Task Items List -->
+      <div id="drawerTaskList" class="drawer-task-list">
+        <div class="empty-state" id="drawerEmptyState">
+          <span class="material-symbols-outlined empty-icon">inbox</span>
+          <p>មិនទាន់មានការទាញយកនៅឡើយទេ</p>
+          <span class="empty-sub">ចុច "ទាញយកគ្រប់ភាគទាំងអស់" លើរឿងណាមួយដើម្បីចាប់ផ្តើម</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Folder Settings Modal -->
+  <div id="folderModal" class="modal-overlay" style="display: none;">
+    <div class="folder-dialog">
+      <div class="folder-header">
+        <div class="folder-title-wrap">
+          <span class="material-symbols-outlined folder-title-icon">settings</span>
+          <h3 class="folder-dialog-title">កំណត់ថតរក្សាទុកវីដេអូ (Download Folder)</h3>
+        </div>
+        <button class="modal-close-btn" onclick="closeFolderModal()">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+
+      <div class="folder-dialog-body">
+        <p class="folder-desc">
+          វីដេអូដែលបានទាញយកទាំងអស់ នឹងត្រូវបានរក្សាទុកក្នុងថតនេះ (រៀបចំបង្កើត Folder តាមឈ្មោះរឿងដោយស្វ័យប្រវត្ត)៖
+        </p>
+
+        <div class="folder-input-section">
+          <label class="folder-field-label">ផ្លូវថតបច្ចុប្បន្ន (Current Path):</label>
+          <div class="folder-text-row">
+            <span class="material-symbols-outlined folder-icon-input">folder</span>
+            <input type="text" id="folderInput" class="folder-path-input" placeholder="ឧទាហរណ៍: D:\MyDramas" />
+          </div>
+        </div>
+
+        <div class="folder-btn-cluster">
+          <button id="btnBrowseWindowsFolder" class="btn btn-browse-folder" title="ចុចដើម្បីបើកផ្ទាំង Windows ជ្រើសរើស Folder">
+            <span class="material-symbols-outlined">folder_managed</span>
+            <span>រើសថតតាម Windows (Browse)...</span>
+          </button>
+
+          <div class="folder-save-cluster">
+            <button id="btnApplyFolder" class="btn btn-primary">
+              <span class="material-symbols-outlined">check</span>
+              <span>រក្សាទុក (Save Path)</span>
+            </button>
+            <button class="btn btn-secondary" onclick="openDownloadFolder()">
+              <span class="material-symbols-outlined">open_in_new</span>
+              <span>បើកក្នុង Explorer</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- DramaBox VIP Token Configuration Section -->
+        <div class="folder-input-section" style="margin-top: 24px; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 18px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+            <label class="folder-field-label" style="margin-bottom: 0;">DramaBox VIP Token (ស្រេចចិត្ត):</label>
+            <span id="dramaboxTokenStatus" style="font-size: 0.72rem; padding: 2px 8px; border-radius: 9999px; background: rgba(255,255,255,0.07); color: #94a3b8;">Guest Mode (Free 20 ភាគ 1080p)</span>
+          </div>
+          <p style="font-size: 0.78rem; color: #94a3b8; margin-bottom: 10px; line-height: 1.4;">
+            បញ្ចូល Token គណនី DramaBox របស់អ្នក ដើម្បីទាញយកបានគ្រប់ភាគទាំងអស់ 100% (លើសពី 20 ភាគ)។
+          </p>
+          <div class="folder-text-row">
+            <span class="material-symbols-outlined folder-icon-input">vpn_key</span>
+            <input type="password" id="dramaboxTokenInput" class="folder-path-input" placeholder="បិទភ្ជាប់ Token (eyJhbGci...) ឬទុកទំនេរដើម្បីប្រើ Free Guest" />
+            <button id="btnSaveDramaboxToken" class="btn btn-primary" style="padding: 0 16px; white-space: nowrap;">
+              <span>រក្សាទុក Token</span>
+            </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+  <!-- iQIYI VIP Cookies Modal -->
+  <div id="cookiesModal" class="modal-overlay" style="display: none;">
+    <div class="folder-dialog" style="max-width: 580px;">
+      <div class="folder-header">
+        <div class="folder-title-wrap">
+          <span class="material-symbols-outlined folder-title-icon" style="color: #00ea74;">cookie</span>
+          <h3 class="folder-dialog-title">iQIYI VIP Cookies & ការដោះស្រាយ VIP</h3>
+        </div>
+        <button class="modal-close-btn" onclick="closeCookiesModal()">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+
+      <div class="folder-dialog-body">
+        <!-- Status indicator banner -->
+        <div id="cookieStatusBanner" style="background: rgba(0, 234, 116, 0.08); border: 1px solid rgba(0, 234, 116, 0.25); border-radius: 8px; padding: 12px 16px; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between;">
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <span class="material-symbols-outlined" id="cookieStatusIcon" style="color: #00ea74; font-size: 24px;">cookie</span>
+            <div>
+              <div id="cookieStatusTitle" style="font-weight: 700; color: #fff; font-size: 13px;">ស្ថានភាព Cookies: កំពុងពិនិត្យ...</div>
+              <div id="cookieStatusDesc" style="font-size: 12px; color: #94a3b8;">ចំនួន: 0 cookies</div>
+            </div>
+          </div>
+          <button class="btn btn-secondary" onclick="refreshCookiesFromBrowser()" style="padding: 6px 12px; font-size: 12px; display: flex; align-items: center; gap: 4px;">
+            <span class="material-symbols-outlined" style="font-size: 16px;">autorenew</span>
+            <span>អានពី Browser</span>
+          </button>
+        </div>
+
+        <p class="folder-desc" style="margin-bottom: 12px; font-size: 13px;">
+          ដើម្បីទាញយកភាគដែលជា <strong>VIP</strong> ពី iQIYI អ្នកអាចជ្រើសរើសវិធីណាមួយខាងក្រោម៖
+        </p>
+
+        <!-- Method 1: Paste Cookie String -->
+        <div class="folder-input-section" style="margin-bottom: 16px;">
+          <label class="folder-field-label">វិធីទី ១៖ បិទភ្ជាប់ Cookie String ឬ ឯកសារ cookies.txt</label>
+          <p style="font-size: 11.5px; color: #94a3b8; margin-bottom: 8px; line-height: 1.4;">
+            បើក iQIYI ក្នុង Chrome/Edge រួចចម្លង Cookie ពី DevTools (Network ➔ request ➔ Cookie) ឬ Export តាម Extension "Get cookies.txt LOCALLY"៖
+          </p>
+          <textarea id="cookieTextInput" style="width: 100%; height: 95px; background: #131722; border: 1px solid #283248; border-radius: 8px; color: #e2e8f0; font-family: monospace; font-size: 12px; padding: 10px; resize: vertical; outline: none;" placeholder="ឧទាហរណ៍៖ P00001=...; P00003=...; QC005=... ឬ paste ខ្លឹមសារពី cookies.txt"></textarea>
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px;">
+            <span style="font-size: 11px; color: #64748b;">គាំទ្រទម្រង់ Header និង Netscape cookies.txt</span>
+            <button class="btn btn-primary" onclick="savePastedCookies()" style="padding: 8px 18px; display: flex; align-items: center; gap: 6px; background: linear-gradient(135deg, #00ba5f, #00ea74); border: none;">
+              <span class="material-symbols-outlined" style="font-size: 18px;">save</span>
+              <span>រក្សាទុក & អនុវត្តភ្លាមៗ</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Method 2: Run as Admin -->
+        <div style="background: rgba(255, 170, 0, 0.08); border: 1px solid rgba(255, 170, 0, 0.25); border-radius: 8px; padding: 12px 14px;">
+          <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
+            <span class="material-symbols-outlined" style="color: #ffaa00; font-size: 18px;">admin_panel_settings</span>
+            <span style="font-weight: 600; color: #ffaa00; font-size: 12px;">វិធីទី ២៖ ដំណើរការ run.bat ជា Administrator</span>
+          </div>
+          <p style="font-size: 11.5px; color: #cbd5e1; margin: 0; line-height: 1.45;">
+            នៅលើ Windows (Chrome/Edge v130+), ប្រព័ន្ធ App-Bound Encryption តម្រូវឱ្យចុចស្តាំលើ <strong>run.bat</strong> រួចជ្រើសរើស <strong>"Run as administrator"</strong> ទើបកម្មវិធីអាចអាន Cookies ដោយស្វ័យប្រវត្តបាន 100%។
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Multi-Theme Switcher Modal -->
+  <div id="themeModal" class="theme-modal-backdrop" style="display: none;">
+    <div class="theme-modal-card">
+      <div class="theme-modal-header">
+        <div class="theme-header-title">
+          <span class="material-symbols-outlined theme-modal-icon">palette</span>
+          <div>
+            <h3>ជ្រើសរើសស្ទីលរចនា (Choose Web UI Style)</h3>
+            <p>ប្តូរពណ៌ និងបរិយាកាសកម្មវិធីតាមចំណូលចិត្តរបស់អ្នកភ្លាមៗ</p>
+          </div>
+        </div>
+        <button class="theme-modal-close" onclick="closeThemeModal()">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+
+      <div class="theme-grid">
+        <!-- 1. Classic Taikry Gold -->
+        <div class="theme-card active" data-theme="classic" onclick="selectTheme('classic')">
+          <div class="theme-preview-box preview-classic">
+            <div class="preview-header">
+              <span class="preview-dot" style="background:#00d2ff"></span>
+              <span class="preview-dot" style="background:#ffb703"></span>
+              <span class="preview-dot" style="background:#00e676"></span>
+            </div>
+            <div class="preview-body">
+              <div class="preview-card-item"></div>
+              <div class="preview-card-item"></div>
+            </div>
+          </div>
+          <div class="theme-card-info">
+            <div class="theme-name-row">
+              <h4>Taikry Classic Gold</h4>
+              <span class="theme-active-badge"><span class="material-symbols-outlined">check_circle</span></span>
+            </div>
+            <span class="theme-desc">Midnight Navy & Royal Gold (ស្ទីលដើម)</span>
+          </div>
+        </div>
+
+        <!-- 2. Cyberpunk Neon -->
+        <div class="theme-card" data-theme="cyberpunk" onclick="selectTheme('cyberpunk')">
+          <div class="theme-preview-box preview-cyberpunk">
+            <div class="preview-header">
+              <span class="preview-dot" style="background:#00f2fe"></span>
+              <span class="preview-dot" style="background:#ff007f"></span>
+              <span class="preview-dot" style="background:#00ff88"></span>
+            </div>
+            <div class="preview-body">
+              <div class="preview-card-item"></div>
+              <div class="preview-card-item"></div>
+            </div>
+          </div>
+          <div class="theme-card-info">
+            <div class="theme-name-row">
+              <h4>Cyberpunk Neon HUD</h4>
+              <span class="theme-active-badge"><span class="material-symbols-outlined">check_circle</span></span>
+            </div>
+            <span class="theme-desc">Electric Cyan & Neon Laser (Sci-Fi High Tech)</span>
+          </div>
+        </div>
+
+        <!-- 3. Netflix Studio Velvet -->
+        <div class="theme-card" data-theme="netflix" onclick="selectTheme('netflix')">
+          <div class="theme-preview-box preview-netflix">
+            <div class="preview-header">
+              <span class="preview-dot" style="background:#e50914"></span>
+              <span class="preview-dot" style="background:#f59e0b"></span>
+              <span class="preview-dot" style="background:#ffffff"></span>
+            </div>
+            <div class="preview-body">
+              <div class="preview-card-item"></div>
+              <div class="preview-card-item"></div>
+            </div>
+          </div>
+          <div class="theme-card-info">
+            <div class="theme-name-row">
+              <h4>Netflix Studio Velvet</h4>
+              <span class="theme-active-badge"><span class="material-symbols-outlined">check_circle</span></span>
+            </div>
+            <span class="theme-desc">Cinema Velvet Red & Pure Obsidian (Luxury Minimalist)</span>
+          </div>
+        </div>
+
+        <!-- 4. Midnight Aurora -->
+        <div class="theme-card" data-theme="aurora" onclick="selectTheme('aurora')">
+          <div class="theme-preview-box preview-aurora">
+            <div class="preview-header">
+              <span class="preview-dot" style="background:#00f5a0"></span>
+              <span class="preview-dot" style="background:#00d9f5"></span>
+              <span class="preview-dot" style="background:#7f00ff"></span>
+            </div>
+            <div class="preview-body">
+              <div class="preview-card-item"></div>
+              <div class="preview-card-item"></div>
+            </div>
+          </div>
+          <div class="theme-card-info">
+            <div class="theme-name-row">
+              <h4>Midnight Aurora Glass</h4>
+              <span class="theme-active-badge"><span class="material-symbols-outlined">check_circle</span></span>
+            </div>
+            <span class="theme-desc">Emerald Mint & Cosmic Violet (Iridescent Dream)</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Khmer AI Subtitle Studio Modal -->
+  <div id="subtitleStudioModal" class="modal-overlay" style="display: none;">
+    <div class="modal-dialog sub-studio-dialog">
+      <div class="modal-header">
+        <div class="modal-header-left">
+          <div class="sub-studio-icon-wrap">
+            <span class="material-symbols-outlined">subtitles</span>
+          </div>
+          <div>
+            <h3 class="modal-title">មជ្ឈមណ្ឌល Subtitle ខ្មែរ (Khmer Subtitle AI Studio)</h3>
+            <span class="modal-subtitle">ទាញយក Subtitle ស្វ័យប្រវត្តពី WeTV/iQIYI ឬ បកប្រែឯកសារ .SRT ទៅជាភាសាខ្មែរ</span>
+          </div>
+        </div>
+        <button class="modal-close-btn" onclick="closeSubtitleStudioModal()">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+
+      <div class="sub-studio-body">
+        <!-- Subtitle & Dubbing Studio Tabs -->
+        <div class="sub-tabs-bar">
+          <button class="sub-tab-btn active" data-subtab="url" onclick="switchSubStudioTab('url')">
+            <span class="material-symbols-outlined">link</span>
+            <span>ទាញពី Link វីដេអូ</span>
+          </button>
+          <button class="sub-tab-btn" data-subtab="file" onclick="switchSubStudioTab('file')">
+            <span class="material-symbols-outlined">upload_file</span>
+            <span>បកប្រែ .SRT</span>
+          </button>
+          <button class="sub-tab-btn" data-subtab="embed" onclick="switchSubStudioTab('embed')">
+            <span class="material-symbols-outlined">movie_edit</span>
+            <span>បញ្ចូល Sub ទៅ MP4</span>
+          </button>
+          <button class="sub-tab-btn dub-glow-tab" data-subtab="dub" onclick="switchSubStudioTab('dub')">
+            <span class="material-symbols-outlined" style="color: #ff007f;">mic</span>
+            <span>🎙️ បញ្ចូលសំឡេងនិយាយខ្មែរ AI</span>
+          </button>
+        </div>
+
+        <!-- Tab 1: Video URL -->
+        <div id="subTabUrl" class="sub-tab-content active">
+          <div class="sub-form-group">
+            <label class="sub-label">Link វីដេអូ WeTV / iQIYI / YouTube / URL ផ្សេងៗ:</label>
+            <div class="sub-input-wrap">
+              <span class="material-symbols-outlined sub-input-icon">language</span>
+              <input type="text" id="subVideoUrlInput" class="styled-input" placeholder="ឧទាហរណ៍: https://wetv.vip/play/94jt6sxiwsjw5n6/a4102l4iqeh" />
+            </div>
+          </div>
+          <div class="sub-form-row">
+            <div class="sub-form-group flex-1">
+              <label class="sub-label">ឈ្មោះឯកសារ (Base Name):</label>
+              <input type="text" id="subBaseNameInput" class="styled-input" placeholder="ឧទាហរណ៍: Doctor Qin Executer_EP01" />
+            </div>
+            <div class="sub-form-group flex-1">
+              <label class="sub-label">ភាសាគោលដៅ (Target Language):</label>
+              <select id="subTargetLangSelect" class="styled-select">
+                <option value="km" selected>ភាសាខ្មែរ (Khmer - km)</option>
+                <option value="en">English (en)</option>
+                <option value="zh-cn">Chinese (zh-cn)</option>
+                <option value="th">Thai (th)</option>
+              </select>
+            </div>
+          </div>
+          <div class="sub-form-row align-center">
+            <label class="sub-checkbox-label">
+              <input type="checkbox" id="subAutoEmbedCheck" />
+              <span>បញ្ចូល Subtitle ខ្មែរចូលទៅក្នុងវីដេអូ .MP4 ដោយស្វ័យប្រវត្ត (Embed Soft-Sub)</span>
+            </label>
+            <button id="btnStartAutoSub" class="btn btn-primary sub-action-btn-large" onclick="triggerAutoExtractSub()">
+              <span class="material-symbols-outlined">rocket_launch</span>
+              <span>ទាញយក និង បកប្រែជាភាសាខ្មែរ</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Tab 2: Local SRT File -->
+        <div id="subTabFile" class="sub-tab-content">
+          <div class="sub-form-group">
+            <label class="sub-label">ជ្រើសរើស ឬ បញ្ចូលផ្លូវឯកសារ .SRT លើកុំព្យូទ័រ (Local Path):</label>
+            <div class="sub-input-wrap">
+              <span class="material-symbols-outlined sub-input-icon">description</span>
+              <input type="text" id="subLocalSrtPathInput" class="styled-input" placeholder="ឧទាហរណ៍: D:\AI movies\weTV\Doctor Qin Executer\Doctor Qin Executer_EP01.en.srt" />
+            </div>
+          </div>
+          <div class="sub-file-dropzone" onclick="document.getElementById('subFileInputHidden').click()">
+            <input type="file" id="subFileInputHidden" accept=".srt,.vtt,.txt" style="display: none;" onchange="handleSubtitleFileSelect(event)" />
+            <span class="material-symbols-outlined dropzone-icon">cloud_upload</span>
+            <div class="dropzone-text">
+              <span class="dropzone-title">ចុចទីនេះដើម្បីជ្រើសរើសឯកសារ .SRT ពីកុំព្យូទ័រ</span>
+              <span class="dropzone-sub">គាំទ្រ .srt, .vtt ឬ .txt ដែលមាន Format ត្រឹមត្រូវ</span>
+            </div>
+          </div>
+          <div class="sub-form-row justify-end mt-3">
+            <button id="btnTranslateSrtFile" class="btn btn-primary sub-action-btn-large" onclick="triggerTranslateSrtFile()">
+              <span class="material-symbols-outlined">translate</span>
+              <span>បកប្រែឯកសារនេះជាភាសាខ្មែរឥឡូវនេះ</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Tab 3: Embed MP4 -->
+        <div id="subTabEmbed" class="sub-tab-content">
+          <div class="sub-form-group">
+            <label class="sub-label">ផ្លូវឯកសារវីដេអូ (.MP4 Path):</label>
+            <input type="text" id="subEmbedMp4Path" class="styled-input" placeholder="ឧទាហរណ៍: D:\AI movies\weTV\Doctor Qin Executer\Doctor Qin Executer_EP01.mp4" />
+          </div>
+          <div class="sub-form-group">
+            <label class="sub-label">ផ្លូវឯកសារ Subtitle (.SRT Path):</label>
+            <input type="text" id="subEmbedSrtPath" class="styled-input" placeholder="ឧទាហរណ៍: D:\AI movies\weTV\Doctor Qin Executer\Doctor Qin Executer_EP01.km.srt" />
+          </div>
+          <div class="sub-form-row justify-end mt-3">
+            <button id="btnEmbedSubToMp4" class="btn btn-primary sub-action-btn-large" onclick="triggerEmbedMp4()">
+              <span class="material-symbols-outlined">layers</span>
+              <span>បញ្ចូល Subtitle ទៅក្នុង MP4 (Lossless Mux)</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Tab 4: Khmer AI Dubbing Studio -->
+        <div id="subTabDub" class="sub-tab-content">
+          <div class="sub-form-group">
+            <label class="sub-label">ផ្លូវឯកសារវីដេអូ (.MP4 Path លើកុំព្យូទ័រ):</label>
+            <div class="sub-input-wrap">
+              <span class="material-symbols-outlined sub-input-icon">movie</span>
+              <input type="text" id="dubMp4PathInput" class="styled-input" placeholder="ឧទាហរណ៍: D:\AI movies\weTV\Doctor Qin Executer\Doctor Qin Executer_EP01.mp4" />
+            </div>
+          </div>
+          <div class="sub-form-group">
+            <label class="sub-label">ផ្លូវឯកសារ Subtitle ខ្មែរ (.km.srt Path):</label>
+            <div class="sub-input-wrap">
+              <span class="material-symbols-outlined sub-input-icon">subtitles</span>
+              <input type="text" id="dubSrtPathInput" class="styled-input" placeholder="ឧទាហរណ៍: D:\AI movies\weTV\Doctor Qin Executer\Doctor Qin Executer_EP01.km.srt" />
+            </div>
+          </div>
+          <div class="sub-form-row">
+            <div class="sub-form-group flex-1">
+              <label class="sub-label">ជ្រើសរើសសំឡេងនិយាយខ្មែរ AI (Voice):</label>
+              <select id="dubVoiceSelect" class="styled-select">
+                <option value="female" selected>👩 សំឡេងស្រី: Sreymom (ពិរោះ រលូន ធម្មជាតិ)</option>
+                <option value="male">👨 សំឡេងប្រុស: Piseth (រឹងមាំ ថ្លៃថ្នូរ ច្បាស់ល្អ)</option>
+              </select>
+            </div>
+            <div class="sub-form-group flex-1">
+              <label class="sub-label">កម្រិតបន្ថយសំឡេងដើម (Audio Ducking):</label>
+              <select id="dubDuckingSelect" class="styled-select">
+                <option value="0.15">15% (ឮភ្លេងតិចៗ បន្លឺសំឡេងខ្មែរខ្លាំង)</option>
+                <option value="0.20" selected>20% (ស្តង់ដារ Standard ពិរោះល្មម)</option>
+                <option value="0.30">30% (ឮសំឡេងដើមខ្លាំងបន្តិច)</option>
+                <option value="0.0">0% (បិទសំឡេងដើមចោលទាំងស្រុង)</option>
+              </select>
+            </div>
+          </div>
+          <div class="sub-form-row align-center mt-2">
+            <label class="sub-checkbox-label">
+              <input type="checkbox" id="dubDualAudioCheck" checked />
+              <span>បង្កើតជា Dual Audio (Track 1: និយាយខ្មែរ, Track 2: សំឡេងដើម)</span>
+            </label>
+            <button id="btnStartAiDubbing" class="btn btn-primary sub-action-btn-large dub-glow-btn" onclick="triggerDubbingFromStudio()">
+              <span class="material-symbols-outlined">record_voice_over</span>
+              <span>🎙️ ចាប់ផ្តើមបញ្ចូលសំឡេងនិយាយខ្មែរ (Start AI Dubbing)</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Real-time Progress & Preview Box -->
+        <div id="subProgressBox" class="sub-progress-box" style="display: none;">
+          <div class="sub-progress-header">
+            <span id="subProgressStatus" class="sub-progress-title">កំពុងដំណើរការ...</span>
+            <span id="subProgressPercent" class="sub-progress-pct">0%</span>
+          </div>
+          <div class="progress-bar-track">
+            <div id="subProgressBarFill" class="progress-bar-fill" style="width: 0%;"></div>
+          </div>
+          <div class="sub-preview-card">
+            <div class="sub-preview-head">
+              <span>គំរូ Subtitle ខ្មែរដែលបានបកប្រែ (Live Subtitle Preview)</span>
+              <div class="sub-preview-actions" id="subResultActions" style="display: none;">
+                <button class="chip-btn sub-chip-btn" id="btnDownloadKmSrt" onclick="downloadGeneratedSub('srt')">
+                  <span class="material-symbols-outlined">download</span> .km.srt
+                </button>
+                <button class="chip-btn sub-chip-btn" id="btnDownloadKmVtt" onclick="downloadGeneratedSub('vtt')">
+                  <span class="material-symbols-outlined">download</span> .km.vtt
+                </button>
+              </div>
+            </div>
+            <pre id="subLivePreviewText" class="sub-preview-content">Subtitle ខ្មែរនឹងបង្ហាញនៅទីនេះពេលបកប្រែរួច...</pre>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================ -->
+  <!-- Auto Check Update Modal (Telegram Powered)                    -->
+  <!-- ============================================================ -->
+  <div id="updateModal" class="modal-overlay" style="display: none;">
+    <div class="modal-card update-modal-card">
+      <div class="modal-header update-modal-header">
+        <div class="update-header-info">
+          <div class="update-icon-glow">
+            <span class="material-symbols-outlined">rocket_launch</span>
+          </div>
+          <div>
+            <h3 class="modal-title">មានកំណែអាប់ដេតថ្មី! (New Update Available)</h3>
+            <p class="update-subtitle">ស្វែងរកឃើញកំណែថ្មីពី Telegram Channel</p>
+          </div>
+        </div>
+        <button class="modal-close-btn" onclick="closeUpdateModal()">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+
+      <div class="modal-body update-modal-body">
+        <!-- Version Comparison Pill -->
+        <div class="version-compare-row">
+          <div class="version-pill current-pill">
+            <span class="version-pill-label">កំណែបច្ចុប្បន្ន (Current)</span>
+            <span class="version-pill-val" id="updateCurrentVer">v31.0.0</span>
+          </div>
+          <div class="version-arrow">
+            <span class="material-symbols-outlined">arrow_forward</span>
+          </div>
+          <div class="version-pill new-pill">
+            <span class="version-pill-label">កំណែថ្មី (New Version)</span>
+            <span class="version-pill-val" id="updateLatestVer">v32.0.0</span>
+          </div>
+        </div>
+
+        <!-- Changelog Section -->
+        <div class="update-changelog-wrap">
+          <div class="update-changelog-header">
+            <span class="material-symbols-outlined">campaign</span>
+            <span>កំណត់ហេតុកែប្រែ (What's New / Changelog):</span>
+          </div>
+          <div class="update-changelog-content" id="updateChangelogText">
+            កំពុងទាញយកព័ត៌មានកែប្រែ...
+          </div>
+        </div>
+
+        <!-- Telegram Source Info & Channel Setting -->
+        <div class="update-source-box">
+          <div class="update-source-row">
+            <div class="update-source-info">
+              <span class="material-symbols-outlined" style="color: #229ed9;">send</span>
+              <span>Telegram Channel: <strong id="updateChannelLabel">@taikry_movies</strong></span>
+            </div>
+            <button class="btn-text-small" onclick="toggleEditChannel()">ប្តូរ Channel</button>
+          </div>
+          <div id="editChannelRow" style="display: none; margin-top: 10px;">
+            <div class="edit-channel-input-wrap">
+              <input type="text" id="customChannelInput" placeholder="ឈ្មោះ Channel ក្នុង Telegram (គ្មាន @)" />
+              <button class="btn btn-primary" onclick="saveCustomChannel()" style="padding: 6px 14px; font-size: 0.82rem;">រក្សាទុក</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer update-modal-footer">
+        <button class="btn btn-secondary" onclick="closeUpdateModal()">
+          <span>ចាំពេលក្រោយ (Later)</span>
+        </button>
+        <a id="btnDownloadUpdate" href="#" target="_blank" class="btn btn-primary btn-update-action">
+          <span class="material-symbols-outlined">download</span>
+          <span>ទាញយកកំណែថ្មីឥឡូវនេះ (Download Update)</span>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================ -->
+  <!-- VIP License & ABA PayWay KHQR Modal                           -->
+  <!-- ============================================================ -->
+  <div id="licenseModal" class="modal-overlay" style="display: none;">
+    <div class="modal-card license-modal-card">
+      <div class="modal-header license-modal-header">
+        <div class="license-header-info">
+          <div class="license-icon-glow">
+            <span class="material-symbols-outlined">workspace_premium</span>
+          </div>
+          <div>
+            <h3 class="modal-title">អាជ្ញាប័ណ្ណ និងទូទាត់ VIP (VIP License & ABA PayWay)</h3>
+            <p class="license-subtitle">ស្កេន ABA KHQR ចេញ Key ភ្លាមៗ ឬ បញ្ចូល Key ដោះសោរ</p>
+          </div>
+        </div>
+        <button class="modal-close-btn" onclick="closeLicenseModal()">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+
+      <!-- Navigation Tabs inside License Modal -->
+      <div class="license-modal-tabs">
+        <button id="btnLicTabAba" class="lic-tab-btn active" onclick="switchLicenseTab('aba')">
+          <span class="material-symbols-outlined">qr_code_scanner</span>
+          <span>💳 ស្កេន ABA KHQR</span>
+        </button>
+        <button id="btnLicTabManual" class="lic-tab-btn" onclick="switchLicenseTab('manual')">
+          <span class="material-symbols-outlined">key</span>
+          <span>🔑 បញ្ចូល Key / HWID</span>
+        </button>
+        <button id="btnLicTabConfig" class="lic-tab-btn" onclick="switchLicenseTab('config')">
+          <span class="material-symbols-outlined">settings</span>
+          <span>⚙️ កំណត់ ABA PayWay</span>
+        </button>
+      </div>
+
+      <div class="modal-body license-modal-body">
+        <!-- Persistent Status Summary Bar -->
+        <div class="license-status-card" id="licenseStatusCard">
+          <div class="license-status-header">
+            <span class="license-badge-pill" id="licenseTierBadge">VIP Active</span>
+            <span class="license-expiry-text" id="licenseDaysRemaining">នៅសល់ 30 ថ្ងៃ</span>
+          </div>
+          <div class="license-status-detail" id="licenseStatusDetail">
+            សុពលភាពដល់ថ្ងៃ៖ <strong id="licenseExpiresAt">2026-11-13</strong>
+          </div>
+        </div>
+
+        <!-- ====================================================== -->
+        <!-- TAB 1: ABA PayWay KHQR Payment System                  -->
+        <!-- ====================================================== -->
+        <div id="licTabAbaView" class="lic-tab-view active">
+          <!-- Step 1: Plan Picker -->
+          <div id="abaPlanPickerSection">
+            <div class="aba-section-heading">
+              <span class="material-symbols-outlined">stars</span>
+              <h4>ជ្រើសរើសកញ្ចប់ VIP (ស្កេន ABA រួចចេញ Key ភ្លាមៗ)</h4>
+            </div>
+
+            <div class="aba-plans-grid">
+              <!-- Plan 1: 30 Days -->
+              <label class="aba-plan-card" for="planRadio30">
+                <input type="radio" name="abaPlanRadio" id="planRadio30" value="30" checked onchange="onAbaPlanSelected(30)" />
+                <div class="plan-card-inner">
+                  <div class="plan-card-top">
+                    <span class="plan-name">VIP 30 ថ្ងៃ</span>
+                    <span class="plan-badge-pill popular">ពេញនិយម</span>
+                  </div>
+                  <div class="plan-price">
+                    <span class="price-currency">$</span>
+                    <span class="price-val" id="displayPrice30">5.00</span>
+                    <span class="price-period">/ ខែ</span>
+                  </div>
+                  <ul class="plan-features">
+                    <li>✓ ដោះសោរគ្រប់ Platform ទាំងអស់</li>
+                    <li>✓ ទាញយក Full VIP គ្មានដែនកំណត់</li>
+                    <li>✓ ល្បឿនលឿន Max Turbo 8 Threads</li>
+                  </ul>
+                </div>
+              </label>
+
+              <!-- Plan 2: 1 Year -->
+              <label class="aba-plan-card featured" for="planRadio365">
+                <input type="radio" name="abaPlanRadio" id="planRadio365" value="365" onchange="onAbaPlanSelected(365)" />
+                <div class="plan-card-inner">
+                  <div class="plan-card-top">
+                    <span class="plan-name">VIP ១ ឆ្នាំ (365 ថ្ងៃ)</span>
+                    <span class="plan-badge-pill best-value">ចំណេញ 50%</span>
+                  </div>
+                  <div class="plan-price">
+                    <span class="price-currency">$</span>
+                    <span class="price-val" id="displayPrice365">30.00</span>
+                    <span class="price-period">/ ឆ្នាំ</span>
+                  </div>
+                  <ul class="plan-features">
+                    <li>✓ រួមបញ្ចូលគ្រប់មុខងារ VIP ទាំងអស់</li>
+                    <li>✓ Khmer AI Subtitle & AI Dubbing</li>
+                    <li>✓ ទទួល Update ឥតគិតថ្លៃ ១ ឆ្នាំពេញ</li>
+                  </ul>
+                </div>
+              </label>
+
+              <!-- Plan 3: Lifetime -->
+              <label class="aba-plan-card lifetime" for="planRadio0">
+                <input type="radio" name="abaPlanRadio" id="planRadio0" value="0" onchange="onAbaPlanSelected(0)" />
+                <div class="plan-card-inner">
+                  <div class="plan-card-top">
+                    <span class="plan-name">VIP អចិន្ត្រៃយ៍ (Lifetime)</span>
+                    <span class="plan-badge-pill lifetime-pill">មួយជីវិត</span>
+                  </div>
+                  <div class="plan-price">
+                    <span class="price-currency">$</span>
+                    <span class="price-val" id="displayPrice0">50.00</span>
+                    <span class="price-period">/ រហូត</span>
+                  </div>
+                  <ul class="plan-features">
+                    <li>✓ ប្រើរហូត មិនបាច់បង់ប្រចាំខែ</li>
+                    <li>✓ អាទិភាព Support ខ្ពស់បំផុត ២៤/៧</li>
+                    <li>✓ ទទួលបាន Feature ថ្មីៗមុនគេរហូត</li>
+                  </ul>
+                </div>
+              </label>
+            </div>
+
+            <div class="aba-generate-action">
+              <button class="btn btn-primary btn-generate-aba" id="btnCreateAbaPayment" onclick="createAbaPayment()">
+                <span class="material-symbols-outlined">qr_code_2</span>
+                <span id="btnCreateAbaLabel">បង្កើត ABA KHQR ស្កេនទូទាត់ ($5.00)</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Step 2: QR Display Box (When user generates QR) -->
+          <div id="abaQrDisplaySection" style="display: none;">
+            <div class="khqr-card-container">
+              <!-- KHQR ABA / Bakong Header Bar -->
+              <div class="khqr-card-header">
+                <div class="khqr-brand-wrap">
+                  <div class="khqr-emblem">KHQR</div>
+                  <div class="khqr-aba-text">
+                    <span class="aba-payway-title" id="abaGatewayTitle">BAKONG KHQR</span>
+                    <span class="aba-payway-sub" id="abaGatewaySub">Bakong Open API Real-Time</span>
+                  </div>
+                </div>
+                <div class="khqr-currency-badge" id="abaQrCurrencyBadge">USD</div>
+              </div>
+
+              <!-- QR Code Canvas / Image -->
+              <div class="khqr-image-wrapper">
+                <div class="khqr-scan-target">
+                  <span class="target-corner tl"></span>
+                  <span class="target-corner tr"></span>
+                  <span class="target-corner bl"></span>
+                  <span class="target-corner br"></span>
+                  <img id="abaQrImage" src="" alt="ABA KHQR Code" class="aba-qr-img" />
+                </div>
+              </div>
+
+              <!-- Amount & Plan Display -->
+              <div class="khqr-info-block">
+                <div class="khqr-amount-row">
+                  <span class="khqr-amount-label">ចំនួនទឹកប្រាក់ទូទាត់៖</span>
+                  <span class="khqr-amount-value" id="abaQrAmountDisplay">$5.00 USD</span>
+                </div>
+                <div class="khqr-plan-row">
+                  <span id="abaQrPlanTitle">VIP 30 ថ្ងៃ</span>
+                  <span class="khqr-dot-sep">•</span>
+                  <span id="abaQrExpiryPreview">ផុតកំណត់៖ 2026-11-13</span>
+                </div>
+              </div>
+
+              <!-- Live Polling Status & Timer -->
+              <div class="khqr-live-status-bar">
+                <div class="live-pulse-indicator">
+                  <span class="pulse-dot"></span>
+                  <span class="pulse-text" id="abaPollStatusText">កំពុងរង់ចាំការស្កេនពី ABA Mobile App...</span>
+                </div>
+                <div class="countdown-timer-wrap">
+                  <span class="material-symbols-outlined" style="font-size: 16px;">timer</span>
+                  <span id="abaCountdownTimer">15:00</span>
+                </div>
+              </div>
+
+              <!-- Tran ID and Help Hint -->
+              <div class="khqr-tran-meta">
+                <span>Tran ID: <code id="abaTranIdDisplay">TK000000000000</code></span>
+                <span id="abaSandboxBadge" class="sandbox-tag" style="display: none;">SANDBOX MODE</span>
+              </div>
+
+              <!-- Instant Simulation / Test Button (Especially useful in Demo/Sandbox!) -->
+              <div class="khqr-actions-row">
+                <button class="btn btn-simulate-pay" id="btnSimulateAbaPay" onclick="simulateCurrentAbaPayment()" title="ធ្វើតេស្តស្កេនទូទាត់សាកល្បងដោយមិនចាំបាច់កាត់លុយពិត">
+                  <span class="material-symbols-outlined">flash_on</span>
+                  <span>⚡ ធ្វើតេស្តស្កេនទូទាត់ (Simulate Scan & Pay)</span>
+                </button>
+                <button class="btn btn-secondary btn-cancel-qr" onclick="cancelAbaPayment()">
+                  <span class="material-symbols-outlined">arrow_back</span>
+                  <span>ប្តូរកញ្ចប់</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Step 3: Payment Success / Completed View (Shows License Key & Expiration Date) -->
+          <div id="abaSuccessSection" style="display: none;">
+            <div class="aba-success-card">
+              <div class="success-icon-burst">
+                <span class="material-symbols-outlined">verified</span>
+              </div>
+              <h3 class="success-title">🎉 ការទូទាត់ជោគជ័យ ១០០%!</h3>
+              <p class="success-subtitle">ប្រព័ន្ធបានទទួលការទូទាត់ និងដោះសោរ VIP ជូនលោកអ្នករួចរាល់</p>
+
+              <!-- Show License Key Box -->
+              <div class="success-license-key-box">
+                <div class="key-box-label">
+                  <span class="material-symbols-outlined">key</span>
+                  <span>License Key របស់អ្នក (ចុច Copy រក្សាទុក):</span>
+                </div>
+                <div class="key-box-row">
+                  <input type="text" id="abaSuccessKeyInput" readonly value="TK-VIP-XXXX-XXXX" />
+                  <button class="btn-copy-success-key" onclick="copyAbaSuccessKey()" title="ចម្លង License Key">
+                    <span class="material-symbols-outlined" id="copySuccessKeyIcon">content_copy</span>
+                    <span id="copySuccessKeyLabel">Copy Key</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Show Expiration Date Box -->
+              <div class="success-expiry-card">
+                <div class="expiry-item">
+                  <span class="expiry-label">📅 កាលបរិច្ឆេទផុតកំណត់ (Expiration Date):</span>
+                  <span class="expiry-val" id="abaSuccessExpiryText">2026-11-13</span>
+                </div>
+                <div class="expiry-item">
+                  <span class="expiry-label">💎 កញ្ចប់ដែលបានទិញ:</span>
+                  <span class="expiry-val" id="abaSuccessPlanName">VIP 30 ថ្ងៃ</span>
+                </div>
+              </div>
+
+              <!-- Auto-Activation Confirmation -->
+              <div class="success-auto-banner">
+                <span class="material-symbols-outlined" style="color: #10b981;">check_circle</span>
+                <span>កម្មវិធីលើកុំព្យូទ័រនេះត្រូវបាន <strong>ដោះសោរ Full VIP ដោយស្វ័យប្រវត្តិរួចរាល់</strong>! មិនបាច់បញ្ចូល Key ម្តងទៀតទេ។</span>
+              </div>
+
+              <div class="success-action-wrap">
+                <button class="btn btn-primary btn-success-finish" onclick="finishAbaPaymentSuccess()">
+                  <span class="material-symbols-outlined">rocket_launch</span>
+                  <span>ចាប់ផ្តើមប្រើប្រាស់ VIP ឥឡូវនេះ</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ====================================================== -->
+        <!-- TAB 2: Manual Key & HWID Activation                    -->
+        <!-- ====================================================== -->
+        <div id="licTabManualView" class="lic-tab-view" style="display: none;">
+          <!-- HWID Box -->
+          <div class="hwid-container">
+            <div class="hwid-header">
+              <span class="material-symbols-outlined">fingerprint</span>
+              <span>លេខសម្គាល់កុំព្យូទ័រ (Your Machine HWID):</span>
+            </div>
+            <div class="hwid-input-wrap">
+              <input type="text" id="machineHwidInput" readonly value="TK-0000-0000-0000" />
+              <button class="btn-copy-hwid" onclick="copyMachineHwid()" title="ចម្លងលេខ HWID">
+                <span class="material-symbols-outlined" id="copyHwidIcon">content_copy</span>
+                <span id="copyHwidLabel">Copy</span>
+              </button>
+            </div>
+            <p class="hwid-hint">
+              💡 សូមចម្លងលេខ <strong>HWID</strong> នេះផ្ញើទៅកាន់ Admin តាម Telegram ដើម្បីទទួលបាន Activation Key។
+            </p>
+          </div>
+
+          <!-- Key Input Box -->
+          <div class="activate-box">
+            <label class="activate-label">បញ្ចូល License Key ដើម្បីដោះសោ៖</label>
+            <div class="activate-input-wrap">
+              <input type="text" id="licenseKeyInput" placeholder="ឧទាហរណ៍៖ TK-VIP-20261231-XXXX" autocomplete="off" />
+              <button class="btn btn-primary" id="btnActivateLicense" onclick="submitActivateLicense()">
+                <span class="material-symbols-outlined">key</span>
+                <span>ដោះសោ (Activate)</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Telegram Support Box -->
+          <div class="telegram-support-card">
+            <div class="tg-support-icon">
+              <span class="material-symbols-outlined" style="color: #229ed9;">smart_toy</span>
+            </div>
+            <div class="tg-support-text">
+              <h4>សុំ License Key ស្វ័យប្រវត្តិតាម Telegram Bot</h4>
+              <p style="margin-bottom: 4px;">🤖 Bot ស្វ័យប្រវត្តិ៖ <a href="https://t.me/tkmovieai_bot" target="_blank" style="font-weight:700; color:#229ed9;">@tkmovieai_bot</a> (ផ្ញើ HWID ទៅ Bot ដើម្បីទទួល Key ភ្លាមៗ)</p>
+              <p>👑 Super Admin៖ <a href="https://t.me/Heng_Taikry" target="_blank" style="font-weight:700; color:#ffd700;">@Heng_Taikry</a> (ទំនាក់ទំនងផ្ទាល់ ២៤/៧)</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- ====================================================== -->
+        <!-- TAB 3: ABA PayWay Configuration (Admin Settings)       -->
+        <!-- ====================================================== -->
+        <div id="licTabConfigView" class="lic-tab-view" style="display: none;">
+          <div class="payway-config-card">
+            <div class="payway-config-header">
+              <span class="material-symbols-outlined" style="color: #e1232e;">qr_code_2</span>
+              <div>
+                <h4>កំណត់ Bakong Open API (Real-Time KHQR — Primary)</h4>
+                <p>គាំទ្រការស្កេនពីគ្រប់ធនាគារ KHQR (ABA, ACLEDA, Wing, Bakong) ដោយផ្ទាល់</p>
+              </div>
+            </div>
+
+            <div class="config-field-group">
+              <label for="cfgBakongAccountId">Bakong Account ID:</label>
+              <input type="text" id="cfgBakongAccountId" placeholder="ឧទាហរណ៍៖ yourname@aba ឬ yourname@aclb" autocomplete="off" />
+            </div>
+
+            <div class="config-field-group">
+              <label for="cfgBakongToken">Bakong Open API Bearer Token:</label>
+              <input type="password" id="cfgBakongToken" placeholder="បញ្ចូល Token ថ្មី ឬ ទុកទទេបើមិនប្តូរ" autocomplete="off" />
+              <span class="field-hint" id="cfgBakongTokenHint">ស្ថានភាព៖ មិនទាន់កំណត់</span>
+            </div>
+
+            <div class="pricing-inputs-grid" style="margin-bottom: 12px;">
+              <div class="price-input-col">
+                <span class="price-col-label">Merchant Name:</span>
+                <input type="text" id="cfgBakongMerchantName" value="TAIKRY MOVIES" />
+              </div>
+              <div class="price-input-col">
+                <span class="price-col-label">Currency:</span>
+                <select id="cfgBakongCurrency" style="width:100%;padding:10px;border-radius:8px;background:#0f172a;color:#fff;border:1px solid rgba(255,255,255,0.15);">
+                  <option value="USD">USD ($)</option>
+                  <option value="KHR">KHR (៛)</option>
+                </select>
+              </div>
+              <div class="price-input-col">
+                <span class="price-col-label">Bakong Base URL (Optional):</span>
+                <input type="text" id="cfgBakongBaseUrl" placeholder="https://api-bakong.nbc.gov.kh/v1" />
+              </div>
+            </div>
+
+            <div class="payway-config-header" style="margin-top: 16px;">
+              <span class="material-symbols-outlined" style="color: #004b87;">tune</span>
+              <div>
+                <h4>កំណត់គណនី ABA PayWay (Fallback / Optional)</h4>
+                <p>កំណត់ Merchant ID និង API Key ដើម្បីទទួលការទូទាត់ ABA PayWay</p>
+              </div>
+            </div>
+
+            <!-- Merchant ID -->
+            <div class="config-field-group">
+              <label for="cfgPaywayMerchantId">ABA Merchant ID:</label>
+              <input type="text" id="cfgPaywayMerchantId" placeholder="ឧទាហរណ៍៖ ec438491" autocomplete="off" />
+              <span class="field-hint">ទទួលបានពី ABA Bank នៅពេលចុះឈ្មោះជា PayWay Merchant</span>
+            </div>
+
+            <!-- API Key -->
+            <div class="config-field-group">
+              <label for="cfgPaywayApiKey">ABA API Key (HMAC Secret):</label>
+              <div class="api-key-input-wrap">
+                <input type="password" id="cfgPaywayApiKey" placeholder="បញ្ចូល API Key ថ្មី ឬ ទុកទទេបើមិនប្តូរ" autocomplete="off" />
+                <button type="button" class="btn-toggle-eye" onclick="toggleApiKeyVisibility()">
+                  <span class="material-symbols-outlined" id="eyeIcon">visibility</span>
+                </button>
+              </div>
+              <span class="field-hint" id="cfgApiKeyStatusHint">ស្ថានភាព៖ មិនទាន់កំណត់</span>
+            </div>
+
+            <!-- Environment Mode -->
+            <div class="config-field-group">
+              <label>បរិស្ថាន (Environment Mode):</label>
+              <div class="env-toggle-wrap">
+                <label class="env-radio-label">
+                  <input type="radio" name="paywayEnvRadio" id="envRadioSandbox" value="sandbox" checked />
+                  <span>🧪 Sandbox (តេស្តសាកល្បង)</span>
+                </label>
+                <label class="env-radio-label">
+                  <input type="radio" name="paywayEnvRadio" id="envRadioLive" value="live" />
+                  <span>🚀 Live Production (គណនី ABA ពិតប្រាកដ)</span>
+                </label>
+              </div>
+            </div>
+
+            <!-- Pricing Config -->
+            <div class="config-field-group">
+              <label>កំណត់តម្លៃកញ្ចប់ VIP (USD):</label>
+              <div class="pricing-inputs-grid">
+                <div class="price-input-col">
+                  <span class="price-col-label">30 ថ្ងៃ ($):</span>
+                  <input type="number" id="cfgPrice30" value="5.00" step="0.5" min="0.5" />
+                </div>
+                <div class="price-input-col">
+                  <span class="price-col-label">1 ឆ្នាំ ($):</span>
+                  <input type="number" id="cfgPrice365" value="30.00" step="1.0" min="1.0" />
+                </div>
+                <div class="price-input-col">
+                  <span class="price-col-label">Lifetime ($):</span>
+                  <input type="number" id="cfgPrice0" value="50.00" step="1.0" min="1.0" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Save Action Button -->
+            <div class="config-action-row">
+              <button class="btn btn-primary" id="btnSavePaywayConfig" onclick="savePaywayConfigFromUI()">
+                <span class="material-symbols-outlined">save</span>
+                <span>រក្សាទុកការកំណត់ PayWay</span>
+              </button>
+              <span id="savePaywayStatus" class="save-status-msg"></span>
+            </div>
+
+            <div class="payway-guide-box">
+              <h5>💡 របៀបភ្ជាប់ ABA PayWay៖</h5>
+              <ol>
+                <li>ទាក់ទងធនាគារ ABA ដើម្បីបើកគណនី <strong>ABA PayWay Merchant</strong>។</li>
+                <li>ចូលទៅកាន់ ABA Merchant Portal រួចចម្លង <strong>Merchant ID</strong> និង <strong>API Key</strong>។</li>
+                <li>បញ្ចូលក្នុងប្រអប់ខាងលើ ហើយជ្រើសរើស <strong>Live Production</strong> រួចចុច រក្សាទុក។</li>
+                <li>រាល់ពេលភ្ញៀវស្កេនទូទាត់ ប្រព័ន្ធនឹងចេញ License Key និងដោះសោរ Full VIP ភ្លាមៗ ២៤/៧!</li>
+              </ol>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeLicenseModal()">បិទ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <!-- App Script -->
+  <script src="/static/app.js?v=33.5"></script>
+</body>
+</html>

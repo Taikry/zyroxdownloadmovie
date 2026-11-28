@@ -1,0 +1,62 @@
+services:
+  - type: web
+    name: taikry-vip-license-portal
+    runtime: python
+    region: singapore
+    plan: free
+    buildCommand: pip install -r requirements-render.txt
+    startCommand: uvicorn portal_app:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: PORTAL_MODE
+        value: "true"
+      - key: ENABLE_SANDBOX_SIMULATE
+        value: "false"
+      - key: PAYMENT_PROVIDER
+        value: bakong
+      - key: PAYMENT_DEFAULT_CURRENCY
+        value: USD
+      - key: BAKONG_API_URL
+        value: https://api-bakong.nbc.gov.kh
+      - key: BAKONG_CURRENCY
+        value: USD
+      - key: BAKONG_MERCHANT_NAME
+        value: ZYROX AI
+      - key: BAKONG_MERCHANT_CITY
+        value: Phnom Penh
+      - key: PLAN_PRICE_30
+        value: "5.00"
+      - key: PLAN_PRICE_365
+        value: "30.00"
+      - key: PLAN_PRICE_0
+        value: "50.00"
+      - key: BAKONG_ACCOUNT_ID
+        sync: false
+      - key: BAKONG_API_TOKEN
+        sync: false
+      - key: ADMIN_SECRET
+        generateValue: true
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: LICENSE_SECRET_SALT
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_REDIRECT_URI
+        sync: false
+      - key: ADMIN_EMAILS
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_ADMIN_IDS
+        sync: false
+      - key: ABA_PAYWAY_MERCHANT_ID
+        sync: false
+      - key: ABA_PAYWAY_API_KEY
+        sync: false
+      - key: ABA_PAYWAY_SANDBOX
+        value: "false"

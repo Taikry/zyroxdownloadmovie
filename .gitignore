@@ -1,0 +1,34 @@
+# Python environments & cache
+.venv/
+.venv_py312_bak/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Node & local tools
+node_modules/
+ffmpeg.exe
+*.exe
+
+# Local runtime state, downloads & secrets (NEVER commit!)
+config.json
+license.json
+pending_payments.json
+latest_update.json
+*.db
+*.sqlite3
+*.pem
+*.key
+.env
+downloads/
+logs/
+*.log
+
+# Local reverse-engineering / scratch folders
+bypass_src/
+iq_bypass/
+liushen/
+package/
+scratch/
+scratch_*.py
