@@ -14,11 +14,13 @@ Supports:
 import os
 import sys
 import io
+import re
 import json
 import time
 import base64
 import hmac
 import hashlib
+import secrets
 import sqlite3
 import threading
 import logging
@@ -203,6 +205,7 @@ class BakongSubscriptionService:
                         username TEXT DEFAULT '',
                         auth_provider TEXT NOT NULL DEFAULT 'google',
                         email TEXT NOT NULL DEFAULT '',
+                        password_hash TEXT DEFAULT '',
                         name TEXT DEFAULT '',
                         picture TEXT DEFAULT '',
                         role TEXT NOT NULL DEFAULT 'user',
@@ -221,6 +224,8 @@ class BakongSubscriptionService:
                     conn.execute("ALTER TABLE users ADD COLUMN username TEXT DEFAULT ''")
                 if "auth_provider" not in user_cols:
                     conn.execute("ALTER TABLE users ADD COLUMN auth_provider TEXT NOT NULL DEFAULT 'google'")
+                if "password_hash" not in user_cols:
+                    conn.execute("ALTER TABLE users ADD COLUMN password_hash TEXT DEFAULT ''")
                 conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_telegram_id ON users(telegram_id)")
                 conn.execute(
                     """
@@ -1054,6 +1059,99 @@ class BakongSubscriptionService:
                 conn.commit()
                 row = conn.execute("SELECT * FROM users WHERE user_id = ?", (uid,)).fetchone()
                 return dict(row)
+
+    @staticmethod
+    def _hash_password(password: str) -> str:
+        salt = secrets.token_bytes(16)
+        dk = hashlib.scrypt(password.encode("utf-8"), salt=salt, n=16384, r=8, p=1, dklen=32)
+        return f"scrypt$16384$8$1${salt.hex()}${dk.hex()}"
+
+    @staticmethod
+    def _verify_password(password: str, stored: str) -> bool:
+        try:
+            parts = (stored or "").split("$")
+            if len(parts) != 6 or parts[0] != "scrypt":
+                return False
+            _, n_s, r_s, p_s, salt_hex, dk_hex = parts
+            salt = bytes.fromhex(salt_hex)
+            expected = bytes.fromhex(dk_hex)
+            dk = hashlib.scrypt(
+                password.encode("utf-8"),
+                salt=salt,
+                n=int(n_s),
+                r=int(r_s),
+                p=int(p_s),
+                dklen=len(expected),
+            )
+            return hmac.compare_digest(dk, expected)
+        except Exception:
+            return False
+
+    def register_email_user(self, email: str, password: str, name: str = "") -> Dict[str, Any]:
+        """Register a new website user with email & scrypt-hashed password."""
+        clean_email = (email or "").strip().lower()
+        if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", clean_email):
+            raise ValueError("ទម្រង់ Email មិនត្រឹមត្រូវទេ (Invalid email address)")
+        if not password or len(password) < 6:
+            raise ValueError("ពាក្យសម្ងាត់ត្រូវតែមានយ៉ាងតិច ៦ តួអក្សរ (Password min 6 characters)")
+
+        clean_name = (name or "").strip()[:80] or clean_email.split("@")[0]
+        admin_emails = {
+            e.strip().lower()
+            for e in os.getenv("ADMIN_EMAILS", "").split(",")
+            if e.strip()
+        }
+        role = "admin" if clean_email in admin_emails else "user"
+        now_ts = time.time()
+        pw_hash = self._hash_password(password)
+        user_id = f"em_{secrets.token_hex(12)}"
+
+        with self._lock:
+            with self._connect() as conn:
+                exists = conn.execute(
+                    "SELECT user_id FROM users WHERE LOWER(email) = ? AND auth_provider = 'email'",
+                    (clean_email,),
+                ).fetchone()
+                if exists:
+                    raise ValueError("Email នេះបានចុះឈ្មោះរួចហើយ (Email already registered)")
+                conn.execute(
+                    """
+                    INSERT INTO users (
+                        user_id, auth_provider, email, password_hash, name, picture,
+                        role, login_count, created_at, last_login_at
+                    )
+                    VALUES (?, 'email', ?, ?, ?, '', ?, 1, ?, ?)
+                    """,
+                    (user_id, clean_email, pw_hash, clean_name, role, now_ts, now_ts),
+                )
+                conn.commit()
+                row = conn.execute("SELECT * FROM users WHERE user_id = ?", (user_id,)).fetchone()
+                return dict(row)
+
+    def authenticate_email_user(self, email: str, password: str) -> Optional[Dict[str, Any]]:
+        """Verify email & password and update login metadata."""
+        clean_email = (email or "").strip().lower()
+        if not clean_email or not password:
+            return None
+        with self._lock:
+            with self._connect() as conn:
+                row = conn.execute(
+                    "SELECT * FROM users WHERE LOWER(email) = ? AND auth_provider = 'email'",
+                    (clean_email,),
+                ).fetchone()
+                if not row:
+                    return None
+                rec = dict(row)
+                if not self._verify_password(password, rec.get("password_hash", "")):
+                    return None
+                now_ts = time.time()
+                conn.execute(
+                    "UPDATE users SET login_count = login_count + 1, last_login_at = ? WHERE user_id = ?",
+                    (now_ts, rec["user_id"]),
+                )
+                conn.commit()
+                updated = conn.execute("SELECT * FROM users WHERE user_id = ?", (rec["user_id"],)).fetchone()
+                return dict(updated)
 
     def get_user_by_id(self, user_id: str) -> Optional[Dict[str, Any]]:
         if not user_id:

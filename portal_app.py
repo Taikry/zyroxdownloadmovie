@@ -260,6 +260,86 @@ async def auth_logout(response: Response):
     return {"success": True}
 
 
+@app.post("/api/auth/register")
+async def auth_register(request: Request, payload: Dict[str, Any] = Body(...)):
+    """Real-time website Sign Up (Email + Password) with instant session cookie & live stats."""
+    email = str(payload.get("email", "")).strip()
+    password = str(payload.get("password", ""))
+    name = str(payload.get("name", "")).strip()
+    try:
+        user = bakong_service.register_email_user(email=email, password=password, name=name)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    stats = bakong_service.get_system_stats()
+    out = JSONResponse({
+        "success": True,
+        "user": {
+            "user_id": user["user_id"],
+            "auth_provider": "email",
+            "email": user["email"],
+            "name": user.get("name", ""),
+            "picture": "",
+            "role": user.get("role", "user"),
+        },
+        "stats": stats,
+    })
+    _set_user_session_cookie(out, user, request)
+    return out
+
+
+@app.post("/api/auth/login")
+async def auth_login(request: Request, payload: Dict[str, Any] = Body(...)):
+    """Website Sign In (Email + Password) with signed HttpOnly session cookie."""
+    email = str(payload.get("email", "")).strip()
+    password = str(payload.get("password", ""))
+    user = bakong_service.authenticate_email_user(email=email, password=password)
+    if not user:
+        raise HTTPException(status_code=401, detail="Email ឬ ពាក្យសម្ងាត់មិនត្រឹមត្រូវទេ (Invalid email or password)")
+
+    stats = bakong_service.get_system_stats()
+    out = JSONResponse({
+        "success": True,
+        "user": {
+            "user_id": user["user_id"],
+            "auth_provider": "email",
+            "email": user["email"],
+            "name": user.get("name", ""),
+            "picture": user.get("picture", ""),
+            "role": user.get("role", "user"),
+        },
+        "stats": stats,
+    })
+    _set_user_session_cookie(out, user, request)
+    return out
+
+
+@app.get("/api/stats/stream")
+async def stream_system_stats(request: Request):
+    """Real-time SSE stream pushing live online users, registered users, and sales counters."""
+    async def event_generator():
+        last_payload = ""
+        while True:
+            if await request.is_disconnected():
+                break
+            stats = bakong_service.get_system_stats()
+            encoded = json.dumps(stats, separators=(",", ":"))
+            if encoded != last_payload:
+                last_payload = encoded
+                yield f"event: stats\ndata: {encoded}\n\n"
+            await asyncio.sleep(5)
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
 @app.get("/auth/google/login")
 async def google_oauth_login(request: Request):
     client_id = os.getenv("GOOGLE_CLIENT_ID", "").strip()
