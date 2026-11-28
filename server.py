@@ -18,6 +18,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Query, HTTPException, Body, Request, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
+from starlette.background import BackgroundTask
 from fastapi.middleware.cors import CORSMiddleware
 from downloader import HongguoClient, DownloadManager, extract_series_id, pick_windows_folder_dialog, sanitize_filename
 from dramabox_client import DramaboxClient
@@ -1256,6 +1257,188 @@ async def download_completed_file(task_id: str):
         filename=os.path.basename(task.dest_path),
         media_type="application/octet-stream",
     )
+
+
+def _cleanup_temp_file(path: str) -> None:
+    try:
+        if path and os.path.exists(path):
+            os.remove(path)
+    except Exception:
+        pass
+
+
+@app.get("/api/download/direct")
+async def direct_device_download(
+    request: Request,
+    series_id: str = Query(...),
+    ep_index: int = Query(1, ge=1),
+    platform: Optional[str] = Query(None),
+):
+    """
+    Streams an episode directly to the user's Phone/PC browser (Content-Disposition: attachment)
+    without storing permanent files on the Render server.
+    """
+    lic_stat = _get_effective_license_status(request)
+    if not lic_stat.get("licensed", False):
+        raise HTTPException(
+            status_code=403,
+            detail="សូមទទួល Free Trial 3 ថ្ងៃ ឬ ស្កេន Bakong KHQR ដើម្បីដោះសោរមុនទាញយក។",
+        )
+
+    import tempfile
+    import requests as _req
+    from urllib.parse import quote
+    from downloader import get_ffmpeg_path
+
+    clean_id = series_id.strip()
+    plat = (platform or "").strip().lower()
+    if not plat or plat in ("hongguo", "all"):
+        if KissKHClient and KissKHClient.is_kisskh(clean_id):
+            plat = "kisskh"
+        elif YoukuClient and YoukuClient.is_youku(clean_id):
+            plat = "youku"
+        elif BilibiliClient and BilibiliClient.is_bilibili(clean_id):
+            plat = "bilibili"
+        elif WeTVClient and WeTVClient.is_wetv(clean_id):
+            plat = "wetv"
+        elif DramaboxClient.is_dramabox(clean_id):
+            plat = "dramabox"
+        else:
+            plat = "hongguo"
+
+    loop = asyncio.get_running_loop()
+
+    def _resolve() -> Dict[str, Any]:
+        title = f"Series_{clean_id}"
+        stream_url = ""
+        dec_key = None
+        headers: Dict[str, str] = {"User-Agent": "Mozilla/5.0"}
+
+        if plat == "dramabox":
+            det = db_client.get_drama_detail(clean_id)
+            if not det:
+                raise ValueError("DramaBox series not found")
+            title = det.get("title", title)
+            ep = next((e for e in det.get("episodes", []) if int(e.get("index", 0)) == ep_index), None)
+            if not ep:
+                raise ValueError(f"Episode {ep_index} not found")
+            stream_url = ep.get("video_url") or ""
+            if not stream_url and hasattr(db_client, "get_episode_video_url"):
+                stream_url = db_client.get_episode_video_url(clean_id, ep.get("chapter_id") or ep.get("id")) or ""
+        elif plat == "hongguo":
+            det = client.get_series_detail(clean_id)
+            if not det:
+                raise ValueError("Hongguo series not found")
+            title = det.get("title", title)
+            ep = next((e for e in det.get("episodes", []) if int(e.get("index", 0)) == ep_index), None)
+            if not ep:
+                raise ValueError(f"Episode {ep_index} not found")
+            vinfo = client.get_episode_video_url(clean_id, ep["vid"])
+            if not vinfo or not vinfo.get("main_url"):
+                raise ValueError("Could not resolve Hongguo stream URL")
+            stream_url = vinfo["main_url"]
+            dec_key = vinfo.get("decryption_key")
+            headers["Referer"] = "https://hongguoduanju.com/"
+        elif plat == "kisskh":
+            det = kisskh_client.get_series_detail(clean_id)
+            title = det.get("title", title)
+            ep = next((e for e in det.get("episodes", []) if int(e.get("index", 0)) == ep_index), None)
+            if not ep:
+                raise ValueError(f"Episode {ep_index} not found")
+            stream_url = kisskh_client.get_episode_stream(clean_id, ep["ep_id"]) or ""
+            headers["Referer"] = "https://kisskh.co/"
+        elif plat == "youku":
+            det = youku_client.get_series_detail(clean_id)
+            title = det.get("title", title)
+            ep = next((e for e in det.get("episodes", []) if int(e.get("index", 0)) == ep_index), None)
+            if not ep:
+                raise ValueError(f"Episode {ep_index} not found")
+            stream_url = youku_client.get_episode_stream(clean_id, ep_index=ep_index, video_url=ep.get("video_url", ""), series_title=title) or ""
+        elif plat == "bilibili":
+            det = bilibili_client.get_series_detail(clean_id)
+            title = det.get("title", title)
+            ep = next((e for e in det.get("episodes", []) if int(e.get("index", 0)) == ep_index), None)
+            if not ep:
+                raise ValueError(f"Episode {ep_index} not found")
+            stream_url = bilibili_client.get_episode_stream(ep_id=str(ep.get("ep_id", "")), ep_index=ep_index, video_url=ep.get("video_url", ""), series_title=title) or ""
+        elif plat == "wetv":
+            det = wetv_client.get_series_detail(clean_id)
+            title = det.get("title", title)
+            ep = next((e for e in det.get("episodes", []) if int(e.get("index", 0)) == ep_index), None)
+            if not ep:
+                raise ValueError(f"Episode {ep_index} not found")
+            stream_url = wetv_client.resolve_stream(clean_id, ep.get("vid") or ep.get("id")) or ""
+        elif plat == "iqiyi":
+            det = iq_client.get_series_detail(clean_id)
+            title = det.get("title", title)
+            ep = next((e for e in det.get("episodes", []) if int(e.get("index", 0)) == ep_index), None)
+            if not ep:
+                raise ValueError(f"Episode {ep_index} not found")
+            stream_url = iq_client.get_stream_url(ep.get("play_url") or ep.get("id")) or ""
+
+        if not stream_url:
+            raise ValueError(f"No stream URL resolved for {plat} EP {ep_index}")
+        return {"title": title, "stream_url": stream_url, "dec_key": dec_key, "headers": headers}
+
+    try:
+        resolved = await loop.run_in_executor(None, _resolve)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Stream resolution failed: {exc}")
+
+    safe_name = sanitize_filename(f"{resolved['title']}_EP{ep_index:02d}") + ".mp4"
+    disp_header = f"attachment; filename=\"episode_{ep_index:02d}.mp4\"; filename*=utf-8''{quote(safe_name)}"
+    stream_url = resolved["stream_url"]
+
+    # Direct MP4 stream -> zero temp disk on Render!
+    if not resolved["dec_key"] and ".m3u8" not in stream_url.lower():
+        upstream = _req.get(stream_url, headers=resolved["headers"], stream=True, timeout=30)
+        if upstream.status_code not in (200, 206):
+            upstream.close()
+            raise HTTPException(status_code=502, detail=f"Upstream video returned HTTP {upstream.status_code}")
+
+        resp_headers = {"Content-Disposition": disp_header}
+        if upstream.headers.get("content-length"):
+            resp_headers["Content-Length"] = upstream.headers["content-length"]
+
+        def _iter_upstream():
+            try:
+                for chunk in upstream.iter_content(chunk_size=131072):
+                    if chunk:
+                        yield chunk
+            finally:
+                upstream.close()
+
+        return StreamingResponse(_iter_upstream(), media_type="video/mp4", headers=resp_headers)
+
+    # HLS (.m3u8) or CENC-encrypted stream -> remux to temp file, stream to device, auto-delete
+    tmp_fd, tmp_path = tempfile.mkstemp(prefix="tk_direct_", suffix=".mp4")
+    os.close(tmp_fd)
+    try:
+        if resolved["dec_key"]:
+            ok = await loop.run_in_executor(
+                None,
+                lambda: client.download_file(stream_url, tmp_path, decryption_key=resolved["dec_key"]),
+            )
+            if not ok or not os.path.exists(tmp_path):
+                raise RuntimeError("Decryption/download failed")
+        else:
+            ff = get_ffmpeg_path()
+            cmd = [ff, "-y", "-i", stream_url, "-c", "copy", "-bsf:a", "aac_adtstoasc", "-movflags", "+faststart", tmp_path]
+            proc = await asyncio.to_thread(subprocess.run, cmd, capture_output=True, timeout=180)
+            if proc.returncode != 0 or not os.path.exists(tmp_path) or os.path.getsize(tmp_path) == 0:
+                raise RuntimeError("FFmpeg remux failed")
+
+        return FileResponse(
+            path=tmp_path,
+            filename=safe_name,
+            media_type="video/mp4",
+            background=BackgroundTask(_cleanup_temp_file, tmp_path),
+        )
+    except Exception as exc:
+        _cleanup_temp_file(tmp_path)
+        raise HTTPException(status_code=500, detail=f"Direct download failed: {exc}")
 
 
 @app.post("/api/system/open-folder")

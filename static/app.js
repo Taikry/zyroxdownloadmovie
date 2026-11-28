@@ -1913,6 +1913,31 @@ async function quickDownloadSeries(seriesId, platform = 'hongguo') {
   }
 }
 
+const IS_REMOTE_SITE = !['127.0.0.1', 'localhost'].includes(window.location.hostname);
+
+async function triggerDirectDeviceDownload(seriesId, platform, epIndices) {
+  const stRes = await fetch('/api/license/status');
+  const st = await stRes.json();
+  if (!st.licensed) {
+    showToast('សូមទទួល Free Trial 3 ថ្ងៃ ឬ ស្កេន Bakong KHQR ដើម្បីដោះសោរមុនទាញយក!', 'error');
+    openLicenseModal('aba');
+    return;
+  }
+  const list = (epIndices && epIndices.length) ? epIndices : [1];
+  showToast(`កំពុងទាញយក ${list.length} ភាគផ្ទាល់ទៅកាន់ទូរស័ព្ទ/កុំព្យូទ័ររបស់អ្នក...`, 'success');
+  list.forEach((epIdx, i) => {
+    setTimeout(() => {
+      const url = `/api/download/direct?series_id=${encodeURIComponent(String(seriesId))}&ep_index=${encodeURIComponent(String(epIdx))}&platform=${encodeURIComponent(platform)}`;
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `EP_${epIdx}.mp4`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }, i * 850);
+  });
+}
+
 async function startDownloadAllCurrentDrama() {
   if (!state.activeDrama) return;
   const seriesId = state.activeDrama.series_id || state.activeDrama.book_id || state.activeDrama.drama_id || state.activeDrama.id || state.activeDrama.album_id || state.activeDrama.cid;
@@ -1927,6 +1952,14 @@ async function startDownloadAllCurrentDrama() {
   let epIndices = null;
   if (isDb && state.activeDrama.episodes) {
     epIndices = state.activeDrama.episodes.filter(e => e.unlocked).map(e => e.index);
+  } else if (state.activeDrama.episodes) {
+    epIndices = state.activeDrama.episodes.map(e => e.index);
+  }
+
+  if (IS_REMOTE_SITE) {
+    closeDramaModal();
+    await triggerDirectDeviceDownload(seriesId, platform, epIndices);
+    return;
   }
 
   try {
@@ -1968,6 +2001,12 @@ async function startDownloadSelectedCurrentDrama() {
   const platform = state.activeDrama.platform || 'hongguo';
   const selectedList = Array.from(state.selectedEpisodes).sort((a, b) => a - b);
   const workers = parseInt(elements.workerSelect.value, 10) || 4;
+
+  if (IS_REMOTE_SITE) {
+    closeDramaModal();
+    await triggerDirectDeviceDownload(seriesId, platform, selectedList);
+    return;
+  }
 
   try {
     showToast(`ចាប់ផ្តើមទាញយក ${selectedList.length} ភាគដែលបានជ្រើស...`, 'info');
