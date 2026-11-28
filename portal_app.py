@@ -266,7 +266,13 @@ async def google_oauth_login(request: Request):
 
     redirect_uri = _get_google_redirect_uri(request)
     state_nonce = secrets.token_urlsafe(24)
-    signed_state = _sign_token({"nonce": state_nonce, "exp": time.time() + 600})
+    code_verifier = secrets.token_urlsafe(64)
+    code_challenge = (
+        base64.urlsafe_b64encode(hashlib.sha256(code_verifier.encode("ascii")).digest())
+        .decode("ascii")
+        .rstrip("=")
+    )
+    signed_state = _sign_token({"nonce": state_nonce, "cv": code_verifier, "exp": time.time() + 600})
 
     params = urllib.parse.urlencode({
         "client_id": client_id,
@@ -274,6 +280,8 @@ async def google_oauth_login(request: Request):
         "response_type": "code",
         "scope": "openid email profile",
         "state": state_nonce,
+        "code_challenge": code_challenge,
+        "code_challenge_method": "S256",
         "access_type": "online",
         "prompt": "select_account",
     })
@@ -311,16 +319,20 @@ async def google_oauth_callback(
         return RedirectResponse(url="/?auth_error=missing_code_or_config", status_code=302)
 
     redirect_uri = _get_google_redirect_uri(request)
+    code_verifier = str(state_payload.get("cv", "")).strip()
     try:
+        token_payload = {
+            "code": code,
+            "client_id": client_id,
+            "client_secret": client_secret,
+            "redirect_uri": redirect_uri,
+            "grant_type": "authorization_code",
+        }
+        if code_verifier:
+            token_payload["code_verifier"] = code_verifier
         token_resp = requests.post(
             "https://oauth2.googleapis.com/token",
-            data={
-                "code": code,
-                "client_id": client_id,
-                "client_secret": client_secret,
-                "redirect_uri": redirect_uri,
-                "grant_type": "authorization_code",
-            },
+            data=token_payload,
             timeout=12,
         )
         if token_resp.status_code != 200:
