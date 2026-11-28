@@ -349,7 +349,7 @@ class HongguoClient:
                         f"&version_code=71332&version_name=7.1.3.32&device_platform=android&os=android"
                     )
                     surl, shdr, _ = hongguo_resolver.sign_json_request_with_liushen(api_url, {}, dk)
-                    api_res = self.session.get(surl, headers=shdr, timeout=12)
+                    api_res = requests.get(surl, headers=shdr, timeout=12)
                     if api_res.status_code == 200:
                         vd = api_res.json().get("data", {}).get("video_data", {})
                         full_video_list = vd.get("video_list") or []
