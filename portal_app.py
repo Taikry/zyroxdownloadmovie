@@ -232,14 +232,20 @@ async def ping_system_stats(
 async def auth_me(request: Request):
     client_id = os.getenv("GOOGLE_CLIENT_ID", "").strip()
     client_secret = os.getenv("GOOGLE_CLIENT_SECRET", "").strip()
+    tg_token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+    tg_bot = os.getenv("TELEGRAM_BOT_USERNAME", "tkmovieai_bot").strip().lstrip("@")
     user = _get_current_user(request)
     return {
         "authenticated": bool(user),
         "google_login_enabled": bool(client_id and client_secret),
         "google_client_id": client_id if client_id else "",
+        "telegram_login_enabled": bool(tg_token and tg_bot),
+        "telegram_bot_username": tg_bot if (tg_token and tg_bot) else "",
         "user": {
             "user_id": user["user_id"],
-            "email": user["email"],
+            "auth_provider": user.get("auth_provider", "google"),
+            "email": user.get("email", ""),
+            "username": user.get("username", ""),
             "name": user.get("name", ""),
             "picture": user.get("picture", ""),
             "role": user.get("role", "user"),
@@ -409,6 +415,78 @@ async def google_id_token_login(request: Request, payload: Dict[str, Any] = Body
     })
     _set_user_session_cookie(out, user, request)
     return out
+
+
+# ─── Telegram Login Widget Authentication ─────────────────────────────────────
+
+def _verify_telegram_auth(data: Dict[str, Any]) -> Dict[str, Any]:
+    """Verify official Telegram Login Widget HMAC-SHA256 payload and freshness."""
+    bot_token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+    if not bot_token:
+        raise HTTPException(status_code=503, detail="TELEGRAM_BOT_TOKEN is not configured")
+
+    provided_hash = str(data.get("hash", "")).strip().lower()
+    if not provided_hash or not data.get("id") or not data.get("auth_date"):
+        raise HTTPException(status_code=400, detail="Missing Telegram auth fields (id, auth_date, hash)")
+
+    try:
+        auth_ts = int(data["auth_date"])
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail="Invalid auth_date")
+
+    if abs(time.time() - auth_ts) > 86400:
+        raise HTTPException(status_code=401, detail="Telegram login payload expired")
+
+    check_pairs = []
+    for k in sorted(data.keys()):
+        if k == "hash":
+            continue
+        v = data[k]
+        if v is not None and str(v) != "":
+            check_pairs.append(f"{k}={v}")
+    data_check_string = "\n".join(check_pairs)
+
+    secret_key = hashlib.sha256(bot_token.encode("utf-8")).digest()
+    expected_hash = hmac.new(secret_key, data_check_string.encode("utf-8"), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(expected_hash, provided_hash):
+        raise HTTPException(status_code=401, detail="Invalid Telegram auth signature")
+
+    return bakong_service.upsert_telegram_user(
+        telegram_id=str(data["id"]),
+        username=str(data.get("username", "")),
+        first_name=str(data.get("first_name", "")),
+        last_name=str(data.get("last_name", "")),
+        photo_url=str(data.get("photo_url", "")),
+    )
+
+
+@app.post("/auth/telegram/token")
+async def telegram_token_login(request: Request, payload: Dict[str, Any] = Body(...)):
+    """Verify Telegram Login Widget JSON payload and issue signed HttpOnly session cookie."""
+    user = _verify_telegram_auth(payload)
+    out = JSONResponse({
+        "success": True,
+        "user": {
+            "user_id": user["user_id"],
+            "auth_provider": "telegram",
+            "username": user.get("username", ""),
+            "name": user.get("name", ""),
+            "picture": user.get("picture", ""),
+            "role": user.get("role", "user"),
+        },
+    })
+    _set_user_session_cookie(out, user, request)
+    return out
+
+
+@app.get("/auth/telegram/callback")
+async def telegram_redirect_callback(request: Request):
+    """Handle Telegram Login Widget redirect callback (data-auth-url)."""
+    params = dict(request.query_params)
+    user = _verify_telegram_auth(params)
+    resp = RedirectResponse(url="/", status_code=302)
+    _set_user_session_cookie(resp, user, request)
+    return resp
 
 
 # ─── Plans, Bakong KHQR Checkout & Customer Orders ───────────────────────────

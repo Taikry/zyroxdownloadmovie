@@ -199,7 +199,10 @@ class BakongSubscriptionService:
                     CREATE TABLE IF NOT EXISTS users (
                         user_id TEXT PRIMARY KEY,
                         google_sub TEXT UNIQUE,
-                        email TEXT NOT NULL,
+                        telegram_id TEXT UNIQUE,
+                        username TEXT DEFAULT '',
+                        auth_provider TEXT NOT NULL DEFAULT 'google',
+                        email TEXT NOT NULL DEFAULT '',
                         name TEXT DEFAULT '',
                         picture TEXT DEFAULT '',
                         role TEXT NOT NULL DEFAULT 'user',
@@ -209,6 +212,16 @@ class BakongSubscriptionService:
                     )
                     """
                 )
+                user_cols = {
+                    row[1] for row in conn.execute("PRAGMA table_info(users)").fetchall()
+                }
+                if "telegram_id" not in user_cols:
+                    conn.execute("ALTER TABLE users ADD COLUMN telegram_id TEXT")
+                if "username" not in user_cols:
+                    conn.execute("ALTER TABLE users ADD COLUMN username TEXT DEFAULT ''")
+                if "auth_provider" not in user_cols:
+                    conn.execute("ALTER TABLE users ADD COLUMN auth_provider TEXT NOT NULL DEFAULT 'google'")
+                conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_telegram_id ON users(telegram_id)")
                 conn.execute(
                     """
                     CREATE TABLE IF NOT EXISTS visitor_sessions (
@@ -984,6 +997,64 @@ class BakongSubscriptionService:
                 row = conn.execute("SELECT * FROM users WHERE user_id = ?", (uid,)).fetchone()
                 return dict(row)
 
+    def upsert_telegram_user(
+        self,
+        telegram_id: str,
+        username: str = "",
+        first_name: str = "",
+        last_name: str = "",
+        photo_url: str = "",
+    ) -> Dict[str, Any]:
+        """Insert or update a Telegram-authenticated user and return their profile."""
+        clean_tg_id = str(telegram_id).strip()
+        clean_username = (username or "").strip().lstrip("@")
+        full_name = " ".join(p for p in [first_name.strip(), last_name.strip()] if p).strip() or (
+            f"@{clean_username}" if clean_username else f"TG-{clean_tg_id}"
+        )
+        user_id = f"tg_{clean_tg_id}"
+        cfg = load_config()
+        raw_adm = os.getenv("TELEGRAM_ADMIN_IDS", "")
+        if raw_adm.strip():
+            adm_ids = {x.strip() for x in raw_adm.split(",") if x.strip()}
+        else:
+            adm_ids = {str(x).strip() for x in cfg.get("telegram_admin_ids", [])}
+        role = "admin" if clean_tg_id in adm_ids else "user"
+        now_ts = time.time()
+
+        with self._lock:
+            with self._connect() as conn:
+                existing = conn.execute(
+                    "SELECT user_id, role FROM users WHERE user_id = ? OR telegram_id = ?",
+                    (user_id, clean_tg_id),
+                ).fetchone()
+                if existing:
+                    final_role = "admin" if (role == "admin" or existing["role"] == "admin") else "user"
+                    conn.execute(
+                        """
+                        UPDATE users
+                        SET username = ?, name = ?, picture = ?, role = ?, auth_provider = 'telegram',
+                            login_count = login_count + 1, last_login_at = ?
+                        WHERE user_id = ?
+                        """,
+                        (clean_username, full_name, photo_url.strip(), final_role, now_ts, existing["user_id"]),
+                    )
+                    uid = existing["user_id"]
+                else:
+                    conn.execute(
+                        """
+                        INSERT INTO users (
+                            user_id, telegram_id, username, auth_provider, email, name, picture,
+                            role, login_count, created_at, last_login_at
+                        )
+                        VALUES (?, ?, ?, 'telegram', '', ?, ?, ?, 1, ?, ?)
+                        """,
+                        (user_id, clean_tg_id, clean_username, full_name, photo_url.strip(), role, now_ts, now_ts),
+                    )
+                    uid = user_id
+                conn.commit()
+                row = conn.execute("SELECT * FROM users WHERE user_id = ?", (uid,)).fetchone()
+                return dict(row)
+
     def get_user_by_id(self, user_id: str) -> Optional[Dict[str, Any]]:
         if not user_id:
             return None
@@ -995,7 +1066,8 @@ class BakongSubscriptionService:
         with self._connect() as conn:
             rows = conn.execute(
                 """
-                SELECT user_id, email, name, picture, role, login_count, created_at, last_login_at
+                SELECT user_id, auth_provider, email, telegram_id, username, name, picture,
+                       role, login_count, created_at, last_login_at
                 FROM users
                 ORDER BY last_login_at DESC
                 LIMIT ?
