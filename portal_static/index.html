@@ -405,8 +405,8 @@
     <div class="card">
       <label class="label">ពិនិត្យសុពលភាព License Key (Verify Key)</label>
       <div class="hwid-row">
-        <input type="text" id="verifyHwid" placeholder="HWID: TK-XXXX-XXXX-XXXX" />
-        <input type="text" id="verifyKey" placeholder="Key: TK-VIP-YYYYMMDD-XXXXXXXXXXXX" />
+        <input type="text" id="verifyHwid" name="verify_hwid" placeholder="HWID: TK-XXXX-XXXX-XXXX" autocomplete="off" />
+        <input type="text" id="verifyKey" name="verify_key" placeholder="Key: TK-VIP-YYYYMMDD-XXXXXXXXXXXX" autocomplete="off" />
         <button class="btn btn-secondary" onclick="verifyLicense()">ពិនិត្យ</button>
       </div>
       <div class="hint" id="verifyResult"></div>
