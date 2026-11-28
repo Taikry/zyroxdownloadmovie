@@ -109,61 +109,101 @@ class WeTVClient:
     def get_genres(self) -> List[Dict[str, str]]:
         return self.GENRES
 
+    def _extract_rsc_payload(self, html: str) -> str:
+        """Decode Next.js App Router self.__next_f.push RSC flight payload chunks."""
+        pushes = re.findall(r'self\.__next_f\.push\(\[1,"(.*?)"\]\)', html, re.DOTALL)
+        chunks = []
+        for p in pushes:
+            try:
+                chunks.append(json.loads(f'"{p}"'))
+            except Exception:
+                pass
+        return "".join(chunks)
+
     def get_category_dramas(self, channel_id: str = "drama", page: int = 1, page_size: int = 24) -> Dict[str, Any]:
-        """Fetch featured and category dramas from WeTV"""
-        try:
-            url = f"{self.BASE_URL}/en"
-            resp = self.session.get(url, timeout=12)
-            if resp.status_code == 200:
-                match = re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', resp.text)
-                if match:
-                    data = json.loads(match.group(1))
-                    props = data.get("props", {}).get("pageProps", {})
-                    home_data = props.get("data", {})
-                    modules = home_data.get("modules", [])
-                    
-                    items = []
-                    seen_cids = set()
-                    
-                    for mod in modules:
-                        for it in mod.get("items", []):
-                            cid = it.get("cid") or it.get("id")
-                            if not cid or cid in seen_cids:
-                                continue
-                            seen_cids.add(cid)
-                            
-                            title = it.get("title") or it.get("subtitle") or "WeTV Drama"
-                            pic = it.get("pic") or ""
-                            # Format cover URL
-                            cover = pic if pic.startswith("http") else (f"https:{pic}" if pic.startswith("//") else "")
-                            if not cover and it.get("img_list"):
-                                cover = it.get("img_list")[0]
-                                
-                            total_ep = it.get("episode_all") or it.get("film_score") or ""
-                            badge = f"WeTV • {total_ep}" if total_ep else "WeTV 1080P"
-                            
-                            items.append({
-                                "series_id": cid,
-                                "cid": cid,
-                                "play_url": f"https://wetv.vip/en/play/{cid}",
-                                "title": title,
-                                "cover": cover or "https://via.placeholder.com/300x420/191f2e/8d95aa?text=WeTV",
-                                "badge": badge,
-                                "episode_cnt": 1,
-                                "platform": "wetv"
-                            })
-                    
-                    if items:
-                        return {
-                            "category": channel_id,
-                            "items": items,
-                            "page": 1,
-                            "pages": 1,
-                            "total": len(items),
-                            "has_more": False
-                        }
-        except Exception as e:
-            print(f"[WeTV] get_category_dramas error: {e}")
+        """Fetch featured and category dramas from WeTV (supports Next.js App Router RSC & legacy __NEXT_DATA__)"""
+        ch_slug = channel_id if channel_id in ("drama", "anime", "movie", "variety", "short") else "drama"
+        for url in [f"{self.BASE_URL}/en/channel/{ch_slug}", f"{self.BASE_URL}/en"]:
+            try:
+                resp = self.session.get(url, timeout=12)
+                if resp.status_code != 200:
+                    continue
+                items = []
+                seen_cids = set()
+
+                # Method A: Next.js App Router (self.__next_f.push)
+                rsc = self._extract_rsc_payload(resp.text)
+                if rsc and '"type":"ALBUM"' in rsc:
+                    dec = json.JSONDecoder()
+                    for m in re.finditer(r'\{"id":"[^"]+","cid":"([a-zA-Z0-9]{8,24})"', rsc):
+                        cid = m.group(1)
+                        if cid in seen_cids:
+                            continue
+                        try:
+                            obj, _ = dec.raw_decode(rsc, m.start())
+                        except Exception:
+                            continue
+                        if not isinstance(obj, dict) or not obj.get("title"):
+                            continue
+                        seen_cids.add(cid)
+                        pic = obj.get("imgVertical") or obj.get("imageUrl") or obj.get("pic") or obj.get("imgHorizon") or ""
+                        if pic.startswith("//"):
+                            pic = "https:" + pic
+                        badge_txt = obj.get("score") or "WeTV 1080P"
+                        items.append({
+                            "series_id": cid,
+                            "cid": cid,
+                            "play_url": f"https://wetv.vip/en/play/{cid}",
+                            "title": obj.get("title") or "WeTV Drama",
+                            "cover": pic or "https://via.placeholder.com/300x420/191f2e/8d95aa?text=WeTV",
+                            "badge": f"WeTV • {badge_txt}" if badge_txt != "WeTV 1080P" else "WeTV 1080P",
+                            "episode_cnt": 1,
+                            "platform": "wetv"
+                        })
+                        if len(items) >= 30:
+                            break
+
+                # Method B: Legacy __NEXT_DATA__ fallback
+                if not items:
+                    match = re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', resp.text)
+                    if match:
+                        data = json.loads(match.group(1))
+                        props = data.get("props", {}).get("pageProps", {})
+                        home_data = props.get("data", {})
+                        for mod in home_data.get("modules", []):
+                            for it in mod.get("items", []):
+                                cid = it.get("cid") or it.get("id")
+                                if not cid or cid in seen_cids:
+                                    continue
+                                seen_cids.add(cid)
+                                title = it.get("title") or it.get("subtitle") or "WeTV Drama"
+                                pic = it.get("pic") or ""
+                                cover = pic if pic.startswith("http") else (f"https:{pic}" if pic.startswith("//") else "")
+                                if not cover and it.get("img_list"):
+                                    cover = it.get("img_list")[0]
+                                total_ep = it.get("episode_all") or it.get("film_score") or ""
+                                items.append({
+                                    "series_id": cid,
+                                    "cid": cid,
+                                    "play_url": f"https://wetv.vip/en/play/{cid}",
+                                    "title": title,
+                                    "cover": cover or "https://via.placeholder.com/300x420/191f2e/8d95aa?text=WeTV",
+                                    "badge": f"WeTV • {total_ep}" if total_ep else "WeTV 1080P",
+                                    "episode_cnt": int(total_ep) if str(total_ep).isdigit() else 1,
+                                    "platform": "wetv"
+                                })
+
+                if items:
+                    return {
+                        "category": channel_id,
+                        "items": items,
+                        "page": 1,
+                        "pages": 1,
+                        "total": len(items),
+                        "has_more": False
+                    }
+            except Exception as e:
+                print(f"[WeTV] get_category_dramas warning: {e}")
 
         # Fallback default popular titles
         return {
@@ -172,10 +212,10 @@ class WeTVClient:
                 {
                     "series_id": "94jt6sxiwsjw5n6",
                     "cid": "94jt6sxiwsjw5n6",
-                    "title": "Against The Current (風起洛陽)",
+                    "title": "Against The Current",
                     "cover": "https://vcover-vt-pic.wetvinfo.com/vcover_vt_pic/0/94jt6sxiwsjw5n61786414600805/350",
-                    "badge": "WeTV • 86 ភាគពេញ",
-                    "episode_cnt": 86,
+                    "badge": "WeTV • 47 ភាគពេញ",
+                    "episode_cnt": 47,
                     "platform": "wetv"
                 },
                 {
@@ -183,8 +223,8 @@ class WeTVClient:
                     "cid": "19q8yj9d3bzqfqk",
                     "title": "Renegade Immortal (仙逆 - Xian Ni)",
                     "cover": "https://vcover-vt-pic.wetvinfo.com/vcover_vt_pic/0/19q8yj9d3bzqfqk1768287025002/350",
-                    "badge": "WeTV • 65 ភាគពេញ",
-                    "episode_cnt": 65,
+                    "badge": "WeTV • 168+ ភាគពេញ",
+                    "episode_cnt": 168,
                     "platform": "wetv"
                 },
                 {
@@ -192,8 +232,8 @@ class WeTVClient:
                     "cid": "wzx7pbebgpxlqqr",
                     "title": "Soul Land (斗罗大陆 - Douluo Dalu)",
                     "cover": "https://vcover-vt-pic.wetvinfo.com/vcover_vt_pic/0/wzx7pbebgpxlqqr1730718322546_jdY9_NYi/350",
-                    "badge": "WeTV • 260 ភាគពេញ",
-                    "episode_cnt": 260,
+                    "badge": "WeTV • 265 ភាគពេញ",
+                    "episode_cnt": 265,
                     "platform": "wetv"
                 },
                 {
@@ -212,8 +252,47 @@ class WeTVClient:
             "has_more": False
         }
 
+    def _fetch_all_wetv_episodes_api(self, cid: str, max_pages: int = 30) -> List[Dict]:
+        """Fetch ALL episodes via WeTV JSON pagination API (/api/getVideoInfoListByCid)."""
+        all_items: List[Dict] = []
+        seen_vids: set = set()
+        for page in range(1, max_pages + 1):
+            try:
+                api_url = f"{self.BASE_URL}/api/getVideoInfoListByCid"
+                params = {"cid": cid, "type": "episode", "size": 50, "page": page}
+                resp = self.session.get(
+                    api_url,
+                    params=params,
+                    headers={"x-wetv-locale": "en", "Referer": f"{self.BASE_URL}/en/play/{cid}"},
+                    timeout=12,
+                )
+                if resp.status_code != 200:
+                    break
+                payload = resp.json()
+                if payload.get("retCode") != 0:
+                    break
+                data_box = payload.get("data") or {}
+                batch = data_box.get("data") or []
+                if not batch:
+                    break
+                added = 0
+                for item in batch:
+                    vid = str(item.get("id") or item.get("vid") or "").strip()
+                    if vid and vid in seen_vids:
+                        continue
+                    if vid:
+                        seen_vids.add(vid)
+                    all_items.append(item)
+                    added += 1
+                if not data_box.get("hasNext") or added == 0:
+                    break
+            except Exception as exc:
+                print(f"[WeTV] getVideoInfoListByCid page {page} error: {exc}")
+                break
+        return all_items
+
     def get_series_detail(self, url_or_cid: str) -> Dict[str, Any]:
-        """Fetch series info and complete episode list from WeTV"""
+        """Fetch series info and COMPLETE episode list from WeTV (RSC metadata + JSON pagination API)"""
         clean_input = url_or_cid.strip()
         cid, target_vid = self.extract_cid_and_vid(clean_input)
         if not cid:
@@ -226,74 +305,105 @@ class WeTVClient:
         title = f"WeTV Drama {cid}"
         cover = ""
         intro = ""
-        episodes = []
+        video_list: List[Dict] = []
 
+        # Step 1: Parse HTML (supports modern Next.js RSC self.__next_f.push + legacy __NEXT_DATA__)
         try:
             resp = self.session.get(play_url, timeout=15)
             if resp.status_code == 200:
-                match = re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', resp.text)
-                if match:
-                    data = json.loads(match.group(1))
-                    props = data.get("props", {}).get("pageProps", {})
-                    raw_data = props.get("data")
-                    if isinstance(raw_data, str):
-                        play_data = json.loads(raw_data)
+                rsc = self._extract_rsc_payload(resp.text)
+                if rsc:
+                    # Extract title, cover, description from RSC stream
+                    m_title = re.search(r'"title":"([^"\\]+(?:\\.[^"\\]*)*)"\s*,\s*"second_title"', rsc)
+                    if not m_title:
+                        m_og = re.search(r'<meta property="og:title" content="([^"]+)"', resp.text)
+                        if m_og:
+                            title = re.sub(r'\s*EP\d+.*$', '', m_og.group(1).split('|')[0]).strip() or title
                     else:
-                        play_data = raw_data or {}
+                        title = json.loads(f'"{m_title.group(1)}"')
 
-                    cover_info = play_data.get("coverInfo", {})
-                    title = cover_info.get("title") or title
-                    intro = cover_info.get("description") or intro
-                    cover = (
-                        cover_info.get("posterVt")
-                        or cover_info.get("verticalPic")
-                        or cover_info.get("pic")
-                        or cover_info.get("posterHz")
-                        or ""
-                    )
-                    if cover.startswith("//"):
-                        cover = "https:" + cover
+                    m_cov = re.search(r'"new_pic_vt_country_calc":"([^"]+)"', rsc) or re.search(r'"new_pic_hz_country_calc":"([^"]+)"', rsc)
+                    if m_cov:
+                        cover = m_cov.group(1).replace("\\u002F", "/")
 
-                    video_list = play_data.get("videoList", [])
-                    for idx, v in enumerate(video_list, 1):
-                        vid = v.get("vid") or ""
-                        ep_title = v.get("title") or f"Episode {idx}"
-                        ep_pic = v.get("pic_640_360") or v.get("pic_496_280") or cover
-                        if ep_pic.startswith("//"):
-                            ep_pic = "https:" + ep_pic
+                    # Extract initial episodes array from RSC if present
+                    ep_idx = rsc.find('"episodes":[')
+                    if ep_idx != -1:
+                        try:
+                            arr, _ = json.JSONDecoder().raw_decode(rsc, ep_idx + len('"episodes":'))
+                            if isinstance(arr, list):
+                                video_list = arr
+                        except Exception:
+                            pass
 
-                        ep_url = f"https://wetv.vip/en/play/{cid}/{vid}" if vid else play_url
-                        pay_status = v.get("payStatus")
-                        label_text = v.get("labels", {}).get("2", {}).get("text", "")
-                        is_express = (pay_status == 12) or ("express" in str(label_text).lower())
-                        is_vip = (pay_status in (2, 6, 12)) or bool(v.get("vip") or v.get("isVip")) or bool(label_text)
-                        badge_label = "Express" if is_express else ("VIP" if is_vip else "WeTV")
-
-                        episodes.append({
-                            "index": idx,
-                            "id": ep_url,
-                            "chapter_id": ep_url,
-                            "title": ep_title,
-                            "vid": vid,
-                            "cid": cid,
-                            "cover": ep_pic,
-                            "is_locked": False,
-                            "unlocked": True,
-                            "is_vip": is_vip,
-                            "is_express": is_express,
-                            "video_url": ep_url,
-                            "badge": badge_label
-                        })
+                # Legacy __NEXT_DATA__ fallback
+                if not video_list:
+                    match = re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', resp.text)
+                    if match:
+                        data = json.loads(match.group(1))
+                        props = data.get("props", {}).get("pageProps", {})
+                        raw_data = props.get("data")
+                        play_data = json.loads(raw_data) if isinstance(raw_data, str) else (raw_data or {})
+                        cover_info = play_data.get("coverInfo", {})
+                        title = cover_info.get("title") or title
+                        intro = cover_info.get("description") or intro
+                        cover = (
+                            cover_info.get("posterVt")
+                            or cover_info.get("verticalPic")
+                            or cover_info.get("pic")
+                            or cover_info.get("posterHz")
+                            or cover
+                        )
+                        video_list = play_data.get("videoList", [])
         except Exception as e:
-            print(f"[WeTV] Error fetching play data: {e}")
+            print(f"[WeTV] Error fetching play HTML metadata: {e}")
 
-        # If direct page parsing yielded no episodes, generate fallback episode 1
+        # Step 2: ALWAYS query paginated /api/getVideoInfoListByCid to capture ALL episodes (50..300+)
+        api_episodes = self._fetch_all_wetv_episodes_api(cid)
+        if api_episodes and len(api_episodes) >= len(video_list):
+            video_list = api_episodes
+
+        if cover.startswith("//"):
+            cover = "https:" + cover
+
+        episodes = []
+        for idx, v in enumerate(video_list, 1):
+            vid = str(v.get("vid") or v.get("id") or "")
+            ep_title = v.get("title") or f"Episode {idx}"
+            ep_pic = v.get("pic_640_360") or v.get("pic_496_280") or v.get("pic_1280_720") or cover
+            if ep_pic.startswith("//"):
+                ep_pic = "https:" + ep_pic
+
+            ep_url = f"https://wetv.vip/en/play/{cid}/{vid}" if vid else play_url
+            pay_status = v.get("final_pay_status") if v.get("final_pay_status") is not None else v.get("payStatus", v.get("default_pay_status"))
+            is_free_flag = v.get("isFree")
+            is_express = (pay_status == 12)
+            is_vip = (False if is_free_flag is True else ((pay_status in (2, 6, 12)) or bool(v.get("vip") or v.get("isVip"))))
+            badge_label = "Express" if is_express else ("VIP" if is_vip else "WeTV")
+
+            episodes.append({
+                "index": idx,
+                "id": ep_url,
+                "chapter_id": ep_url,
+                "title": ep_title,
+                "vid": vid,
+                "cid": cid,
+                "cover": ep_pic,
+                "is_locked": False,
+                "unlocked": True,
+                "is_vip": is_vip,
+                "is_express": is_express,
+                "video_url": ep_url,
+                "badge": badge_label
+            })
+
+        # Fallback episode 1 only if both HTML & API returned nothing
         if not episodes:
             episodes.append({
                 "index": 1,
                 "id": play_url,
                 "chapter_id": play_url,
-                "title": f"Episode 1",
+                "title": "Episode 1",
                 "vid": target_vid or "",
                 "cid": cid,
                 "cover": cover,

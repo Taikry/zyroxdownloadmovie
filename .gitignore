@@ -25,10 +25,8 @@ downloads/
 logs/
 *.log
 
-# Local reverse-engineering / scratch folders
-bypass_src/
-iq_bypass/
-liushen/
+# Local reverse-engineering / scratch folders (bypass & signing engines included for Render deploy)
+bypass_src/core/bypass/Bypass/
 package/
 scratch/
 scratch_*.py

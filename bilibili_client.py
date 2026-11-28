@@ -410,6 +410,8 @@ class BilibiliClient:
                 seen_sids.add(sid)
                 score = a.get("score")
                 idx_show = a.get("index_show", "")
+                m_ep_num = re.search(r'(\d+)', idx_show or "")
+                parsed_ep_cnt = int(m_ep_num.group(1)) if m_ep_num else 0
                 badge_txt = f"Bilibili • {score}★ {idx_show}".strip() if score else f"Bilibili • {idx_show}" if idx_show else "Bilibili Full HD"
                 cov = a.get("cover") or ""
                 if cov.startswith("http:"):
@@ -422,7 +424,7 @@ class BilibiliClient:
                     "title": t,
                     "cover": cov,
                     "badge": badge_txt,
-                    "episode_cnt": 0,
+                    "episode_cnt": parsed_ep_cnt,
                     "intro": a.get("subTitle") or a.get("order") or f"Bilibili Anime: {t}",
                     "tags": ["Bilibili", "Anime"],
                     "platform": "bilibili"
@@ -595,6 +597,9 @@ class BilibiliClient:
                     cover = res.get("cover") or cover
                     intro = res.get("evaluate") or intro
                     ep_list = res.get("episodes", [])
+                    if not ep_list:
+                        for sec in res.get("section", []):
+                            ep_list.extend(sec.get("episodes", []))
                     for idx, ep in enumerate(ep_list, 1):
                         ep_title = ep.get("title") or str(idx)
                         long_title = ep.get("long_title", "")
@@ -671,28 +676,45 @@ class BilibiliClient:
                             vod_play_url = item.get("vod_play_url", "")
                             if not vod_play_url:
                                 continue
-                            ep_entries = [e for e in vod_play_url.split("#") if "$" in e]
-                            if ep_entries:
-                                cover = cover or item.get("vod_pic", "")
-                                intro = intro or item.get("vod_content", "")
-                                mirror_eps = []
+                            best_mirror_eps = []
+                            best_score = -1
+                            for group in vod_play_url.split("$$$"):
+                                ep_entries = [e for e in group.split("#") if "$" in e]
+                                if not ep_entries:
+                                    continue
+                                grp_eps = []
+                                seen_nums = set()
+                                direct_cnt = 0
                                 for idx, entry in enumerate(ep_entries, 1):
                                     ep_name, stream_link = entry.split("$", 1)
+                                    stream_link = stream_link.strip()
+                                    if ".m3u8" in stream_link or ".mp4" in stream_link:
+                                        direct_cnt += 1
                                     m_idx = re.search(r'(\d+)', ep_name)
                                     num = int(m_idx.group(1)) if m_idx else idx
-                                    mirror_eps.append({
+                                    while num in seen_nums:
+                                        num += 1
+                                    seen_nums.add(num)
+                                    grp_eps.append({
                                         "index": num,
-                                        "id": stream_link.strip(),
-                                        "chapter_id": stream_link.strip(),
+                                        "id": stream_link,
+                                        "chapter_id": stream_link,
                                         "title": f"Episode {num:02d} ({ep_name.strip()})",
                                         "is_locked": False,
                                         "unlocked": True,
-                                        "video_url": stream_link.strip(),
+                                        "video_url": stream_link,
                                         "badge": "Bilibili 1080P"
                                     })
-                                if mirror_eps:
-                                    episodes = mirror_eps
-                                    break
+                                sc = direct_cnt * 1000 + len(grp_eps)
+                                if sc > best_score:
+                                    best_score = sc
+                                    best_mirror_eps = grp_eps
+                            if best_mirror_eps:
+                                best_mirror_eps.sort(key=lambda e: e["index"])
+                                cover = cover or item.get("vod_pic", "")
+                                intro = intro or item.get("vod_content", "")
+                                episodes = best_mirror_eps
+                                break
                         if episodes:
                             break
                     except Exception:

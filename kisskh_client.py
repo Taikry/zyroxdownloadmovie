@@ -142,8 +142,49 @@ class KissKHClient:
 
         return None, None
 
+    @staticmethod
+    def _generate_kkey_python(episode_id: int, key_type: str = "stream") -> str:
+        """Pure-Python AES-128-CBC kkey generator matching kisskh_crypto.js bit-for-bit (zero Node.js dependency)."""
+        try:
+            from Crypto.Cipher import AES
+            from Crypto.Util.Padding import pad
+        except ImportError:
+            from Cryptodome.Cipher import AES
+            from Cryptodome.Util.Padding import pad
+
+        def _w2b(words: List[int]) -> bytes:
+            return b"".join((w & 0xFFFFFFFF).to_bytes(4, "big") for w in words)
+
+        key = _w2b([0x4f6bdaa3, -0x61d07350, 0x7f5e722d, -0x61210cec])
+        iv = _w2b([0x1504af3, 0x56e619cf, 0x2e42bba6, -0x73c08f07])
+        guid = "VgV52sWhwvBSf8BsM3BRY9weWiiCbtGp" if key_type == "sub" else "62f176f3bb1b5b8e70e39932ad34a0c7"
+        parts = [
+            "", str(int(episode_id)), "", "mg3c3b04ba", "2.8.10", guid, "4830201",
+            "kisskh", "kisskh", "kisskh", "kisskh", "kisskh", "kisskh", "00", ""
+        ]
+        s0 = "|".join(parts)
+        h = 0
+        for ch in s0:
+            h32 = h & 0xFFFFFFFF
+            if h32 >= 0x80000000:
+                h32 -= 0x100000000
+            sh = (h32 << 5) & 0xFFFFFFFF
+            if sh >= 0x80000000:
+                sh -= 0x100000000
+            h = sh - h + ord(ch)
+        parts.insert(1, str(h))
+        raw = "|".join(parts).encode("latin1")
+        return AES.new(key, AES.MODE_CBC, iv).encrypt(pad(raw, 16)).hex().upper()
+
     def generate_kkey(self, episode_id: int, key_type: str = "stream", page_url: str = "") -> str:
-        """Generate kkey token using node kisskh_crypto.js"""
+        """Generate kkey token using pure Python with optional node runner"""
+        try:
+            py_key = self._generate_kkey_python(episode_id, key_type)
+            if py_key and len(py_key) > 30:
+                return py_key
+        except Exception as e:
+            print(f"[KissKHClient] pure Python kkey fallback warning: {e}")
+
         if os.path.exists(self.crypto_script_path):
             try:
                 proc = subprocess.run(

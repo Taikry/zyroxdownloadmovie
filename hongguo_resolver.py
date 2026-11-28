@@ -1366,68 +1366,7 @@ def fetch_full_episode_list(series_id: str, max_pages: int = 50) -> List[Dict[st
             print(f"[hongguo_resolver] fetch_full_ep A-signed failed: {exc}")
             all_vids = []
 
-    # ── Method B1: Unsigned video_detail/v1 (no liushen) ─────────────────────
-    if not all_vids:
-        try:
-            url = (
-                f"https://api5-normal-sinfonlineb.fqnovel.com/novel/player/video_detail/v1/"
-                f"?series_id={series_id}&iid={iid}&device_id={did}&aid=8662&app_name=novelread"
-                f"&version_code=71332&version_name=7.1.3.32&device_platform=android&os=android"
-            )
-            resp = requests.get(url, headers={"User-Agent": USER_AGENT}, timeout=15)
-            if resp.status_code == 200:
-                all_vids = _extract_vids_from_body(resp.json())
-                if all_vids:
-                    print(f"[hongguo_resolver] fetch_full_ep B1-unsigned vid_detail OK: {len(all_vids)} eps")
-        except Exception as exc:
-            print(f"[hongguo_resolver] fetch_full_ep B1-unsigned vid_detail failed: {exc}")
-
-    # ── Method B2: Unsigned series_detail/v1 with item_index pagination ───────
-    if not all_vids:
-        try:
-            item_index = 0
-            for _ in range(max_pages):
-                url = (
-                    f"https://api5-normal-sinfonlineb.fqnovel.com/novel/player/series_detail/v1/"
-                    f"?series_id={series_id}&iid={iid}&device_id={did}&aid=8662&app_name=novelread"
-                    f"&version_code=71332&version_name=7.1.3.32&device_platform=android&os=android"
-                    f"&item_index={item_index}&page_size=100"
-                )
-                resp = requests.get(url, headers={"User-Agent": USER_AGENT}, timeout=15)
-                if resp.status_code != 200:
-                    break
-                body = resp.json()
-                page_vids = _extract_vids_from_body(body)
-                new_vids = [v for v in page_vids if v not in all_vids]
-                if not new_vids:
-                    break
-                all_vids.extend(new_vids)
-                # Check total count from API
-                data = body.get("data") or {}
-                def _get_ep_cnt(d):
-                    for k in ("episode_cnt", "total_episode_cnt", "total_cnt"):
-                        v = d.get(k)
-                        if v:
-                            try: return int(v)
-                            except: pass
-                    for val in d.values():
-                        if isinstance(val, dict):
-                            r = _get_ep_cnt(val)
-                            if r: return r
-                    return 0
-                total_cnt = _get_ep_cnt(data)
-                if total_cnt and len(all_vids) >= total_cnt:
-                    break
-                if len(new_vids) < 100:
-                    break
-                item_index += len(new_vids)
-            if all_vids:
-                print(f"[hongguo_resolver] fetch_full_ep B2-pagination OK: {len(all_vids)} eps")
-        except Exception as exc:
-            print(f"[hongguo_resolver] fetch_full_ep B2-pagination failed: {exc}")
-            all_vids = []
-
-    # ── Method C: Web player HTML __remixContext JSON extraction ─────────────
+    # ── Method B: Web player HTML _ROUTER_DATA / __remixContext extraction ──
     if not all_vids:
         try:
             web_url = f"https://hongguoduanju.com/player/{series_id}"
@@ -1439,21 +1378,24 @@ def fetch_full_episode_list(series_id: str, max_pages: int = 50) -> List[Dict[st
             resp = requests.get(web_url, headers=headers, timeout=20)
             if resp.status_code == 200:
                 html = resp.text
-                # Method C1: Extract full __remixContext JSON blob
-                m = re.search(r'window\.__remixContext\s*=\s*(\{.+?\});\s*</script>', html, re.DOTALL)
-                if not m:
-                    m = re.search(r'__remixContext\s*=\s*(\{.+?\});\s*</script>', html, re.DOTALL)
-                if m:
-                    try:
-                        ctx = json.loads(m.group(1))
-                        all_vids = _extract_vids_from_body(ctx)
-                    except Exception:
-                        pass
-                # Method C2: Regex extract vid_list array directly
+                for pat in [
+                    r'_ROUTER_DATA\s*=\s*(\{.*?\});\s*(?:function|</script>)',
+                    r'window\.__remixContext\s*=\s*(\{.+?\});\s*</script>',
+                    r'__remixContext\s*=\s*(\{.+?\});\s*</script>',
+                ]:
+                    m = re.search(pat, html, re.DOTALL)
+                    if m:
+                        try:
+                            ctx = json.loads(m.group(1))
+                            all_vids = _extract_vids_from_body(ctx)
+                            if all_vids:
+                                break
+                        except Exception:
+                            pass
                 if not all_vids:
                     for pattern in [
-                        r'"vid_list"\s*:\s*(\[\s*\d[\d,\s]*\])',
-                        r"'vid_list'\s*:\s*(\[\s*\d[\d,\s]*\])",
+                        r'"vid_list"\s*:\s*(\[[^\]]+\])',
+                        r"'vid_list'\s*:\s*(\[[^\]]+\])",
                     ]:
                         m = re.search(pattern, html)
                         if m:
@@ -1461,16 +1403,16 @@ def fetch_full_episode_list(series_id: str, max_pages: int = 50) -> List[Dict[st
                                 raw = json.loads(m.group(1))
                                 for v in raw:
                                     sv = str(v).strip()
-                                    if sv and sv != "0":
+                                    if sv and sv != "0" and sv not in all_vids:
                                         all_vids.append(sv)
                                 if all_vids:
                                     break
                             except Exception:
                                 pass
                 if all_vids:
-                    print(f"[hongguo_resolver] fetch_full_ep C-webscrape OK: {len(all_vids)} eps")
+                    print(f"[hongguo_resolver] fetch_full_ep B-webscrape OK: {len(all_vids)} eps")
         except Exception as exc:
-            print(f"[hongguo_resolver] fetch_full_ep C-webscrape failed: {exc}")
+            print(f"[hongguo_resolver] fetch_full_ep B-webscrape failed: {exc}")
 
     # ── Build episode dicts ───────────────────────────────────────────────────
     if not all_vids:

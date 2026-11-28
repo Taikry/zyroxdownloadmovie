@@ -83,6 +83,15 @@ class DramaboxClient:
             except Exception:
                 pass
 
+    def _sapi_post(self, url: str, data: str, headers: dict, timeout: int = 12) -> dict:
+        """POST via curl_cffi with pure-Python requests fallback (handles Windows non-ASCII CA path error 77)."""
+        try:
+            r = self.sapi_session.post(url, data=data, headers=headers, timeout=timeout)
+            return r.json()
+        except Exception:
+            r = self.session.post(url, data=data, headers=headers, timeout=timeout)
+            return r.json()
+
     def _sign_payload(self, data_str: str) -> str:
         """Signs request data with RSA-SHA256 for sapi.dramaboxdb.com."""
         if not self._priv_key:
@@ -186,8 +195,7 @@ class DramaboxClient:
         }
 
         url = f"{self.SAPI_BASE_URL}/drama-box/ap001/bootstrap?timestamp={timestamp}"
-        r = self.sapi_session.post(url, data=body, headers=headers, timeout=12)
-        data = r.json()
+        data = self._sapi_post(url, data=body, headers=headers, timeout=12)
         token = data.get("data", {}).get("user", {}).get("token")
         if not token:
             raise RuntimeError("DramaBox bootstrap failed to return user token")
@@ -312,8 +320,7 @@ class DramaboxClient:
             "sn": sn
         }
         url = f"{self.SAPI_BASE_URL}/drama-box/chapterv2/batch/load?timestamp={timestamp}"
-        res = self.sapi_session.post(url, data=body, headers=headers, timeout=12)
-        return res.json()
+        return self._sapi_post(url, data=body, headers=headers, timeout=12)
 
     def _fetch_sapi_detail(self, token_info: dict, book_id: str, language: str = "in") -> dict:
         """Calls SAPI chapterv2/detail endpoint for complete catalog of all chapter IDs."""
@@ -370,8 +377,7 @@ class DramaboxClient:
             "sn": sn
         }
         url = f"{self.SAPI_BASE_URL}/drama-box/chapterv2/detail?timestamp={timestamp}"
-        res = self.sapi_session.post(url, data=body, headers=headers, timeout=12)
-        return res.json()
+        return self._sapi_post(url, data=body, headers=headers, timeout=12)
 
     def get_drama_detail(self, book_id: str, custom_token: Optional[str] = None) -> Dict[str, Any]:
         """
@@ -408,27 +414,36 @@ class DramaboxClient:
             if detail_res.get("data") and detail_res["data"].get("list"):
                 catalog_list = detail_res["data"]["list"]
                 total_ep_count = max(total_ep_count, len(catalog_list))
+            if detail_res.get("data", {}).get("chapterCount"):
+                total_ep_count = max(total_ep_count, int(detail_res["data"]["chapterCount"]))
 
-            # Query batch load dynamically across chapter indices
-            idx_steps = [1, 5, 9, 13, 15] + list(range(19, total_ep_count + 4, 4))
-
-            for idx in idx_steps:
+            # Query batch load — iterate every 4 chapters across full range (not sparse steps)
+            # Step by 4 since DramaBox returns 4 chapters per batch call.
+            # Do NOT break early on paywall guard; use total_ep_count as the ceiling.
+            seen_cids: set = set()
+            idx = 1
+            consecutive_empty = 0
+            while idx <= total_ep_count + 4:
                 try:
                     b_data = self._fetch_sapi_batch(token_info, book_id, index=idx)
                     items = b_data.get("data", {}).get("chapterList", [])
-                    if not items:
-                        break
                     if b_data.get("data", {}).get("chapterCount"):
-                        total_ep_count = max(total_ep_count, b_data["data"]["chapterCount"])
-
-                    indices = [c.get("chapterIndex") for c in items if c.get("chapterIndex") is not None]
-                    if indices and idx > 5 and max(indices) < idx - 2:
-                        # Reached guest paywall boundary and looped to [0, 1]
-                        break
+                        total_ep_count = max(total_ep_count, int(b_data["data"]["chapterCount"]))
+                    if not items:
+                        consecutive_empty += 1
+                        if consecutive_empty >= 3:
+                            break
+                        idx += 4
+                        continue
+                    consecutive_empty = 0
 
                     for item in items:
                         cid = str(item.get("chapterId", ""))
                         c_idx = item.get("chapterIndex")
+                        if cid in seen_cids:
+                            continue
+                        if cid:
+                            seen_cids.add(cid)
                         cdn_list = item.get("cdnList", [])
                         best_url = ""
                         if cdn_list:
@@ -448,8 +463,11 @@ class DramaboxClient:
                                 sapi_stream_map[cid] = best_url
                             if c_idx is not None:
                                 sapi_stream_map[f"idx_{c_idx}"] = best_url
+
+                    idx += 4
                 except Exception as ex_b:
                     print(f"[DramaboxClient] Batch load at idx {idx} warning: {ex_b}")
+                    idx += 4
 
         except Exception as e_sapi:
             print(f"[DramaboxClient] SAPI resolution warning: {e_sapi}")
@@ -573,7 +591,10 @@ class DramaboxClient:
                 ep_id = ""
                 detail = self.get_drama_detail(str(book_id))
                 if detail and "episodes" in detail:
-                    target_ep = next((e for e in detail["episodes"] if e.get("index") == chapter_index), None)
+                    target_ep = next(
+                        (e for e in detail["episodes"] if e.get("display_index") == chapter_index or e.get("index") == chapter_index),
+                        None,
+                    )
                     if target_ep:
                         ep_id = str(target_ep.get("id") or target_ep.get("chapter_id") or "")
                         if target_ep.get("video_url") and not target_ep.get("is_locked"):

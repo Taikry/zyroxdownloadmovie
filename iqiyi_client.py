@@ -587,14 +587,22 @@ class IQIYIClient:
             cover = "https://" + cover[7:]
 
         episodes = []
+        seen_ep_keys = set()
         page = 1
         page_size = 100
 
-        while True:
+        while page <= 50:
             api_url = f"https://pcw-api.iqiyi.com/albums/album/avlistinfo?aid={aid}&page={page}&size={page_size}"
             try:
-                res = self.session.get(api_url, timeout=15)
-                if res.status_code != 200:
+                res = None
+                for _attempt in range(2):
+                    try:
+                        res = self.session.get(api_url, timeout=15)
+                        break
+                    except Exception:
+                        if _attempt == 1:
+                            raise
+                if not res or res.status_code != 200:
                     break
                 data = res.json()
                 data_obj = data.get("data", {})
@@ -602,12 +610,19 @@ class IQIYIClient:
                 if not eps:
                     break
 
+                added = 0
                 for ep in eps:
                     idx = ep.get("order") or (len(episodes) + 1)
                     ep_name = ep.get("name") or ep.get("subtitle") or f"Episode {idx}"
                     play_url = ep.get("playUrl") or ep.get("pageUrl") or ""
                     tvid = str(ep.get("tvId") or ep.get("tvid") or "")
                     vid = str(ep.get("vid") or "")
+                    dedup_key = tvid or play_url or str(idx)
+                    if dedup_key in seen_ep_keys:
+                        continue
+                    seen_ep_keys.add(dedup_key)
+                    added += 1
+
                     ep_cover = ep.get("imageUrl") or cover
                     if ep_cover.startswith("http://"):
                         ep_cover = "https://" + ep_cover[7:]
@@ -623,16 +638,17 @@ class IQIYIClient:
                         "is_vip": bool(ep.get("payMark") or ep.get("isVip")),
                     })
 
-                total = data_obj.get("total") or 0
-                if len(episodes) >= total or len(eps) < page_size:
+                total = int(data_obj.get("total") or 0)
+                if added == 0 or (total > 0 and len(episodes) >= total):
                     break
                 page += 1
             except Exception:
                 break
 
-        if not episodes and self.bypass and clean_input.startswith("http"):
+        if not episodes and self.bypass:
             try:
-                bypass_eps = self.bypass.get_episode_list(clean_input)
+                bypass_target = clean_input if clean_input.startswith("http") else f"https://www.iqiyi.com/a_{aid}.html"
+                bypass_eps = self.bypass.get_episode_list(bypass_target)
                 if bypass_eps:
                     for idx, ep in enumerate(bypass_eps, 1):
                         ep_play = ep.get("url") or ""

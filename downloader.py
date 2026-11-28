@@ -268,44 +268,69 @@ class HongguoClient:
         url = f"https://hongguoduanju.com/search/{encoded_kw}"
         try:
             res = self.session.get(url, timeout=15)
-            if res.status_code != 200:
-                return []
+            data = self._extract_router_data(res.text) if res.status_code == 200 else None
+            if data:
+                loader = data.get("loaderData", {})
+                page_data = loader.get("search_(keyword)/page") or loader.get("search_page") or {}
+                raw_list = page_data.get("searchList", [])
+                results = []
+                for item in raw_list:
+                    vd = item.get("video_data", {})
+                    sid = vd.get("series_id") or item.get("series_id")
+                    if not sid:
+                        continue
+                    name = item.get("name") or vd.get("series_title") or "Unknown"
+                    ep_cnt = vd.get("episode_cnt") or 0
+                    cover = vd.get("series_cover") or ""
+                    intro = vd.get("series_intro") or ""
+                    tags = vd.get("category_list") or vd.get("genre") or []
+                    tag_names = [t.get("name") if isinstance(t, dict) else str(t) for t in tags]
 
-            data = self._extract_router_data(res.text)
-            if not data:
-                return []
+                    badge = f"{ep_cnt} ភាគពេញ" if ep_cnt else "គ្រប់ភាគ"
 
-            loader = data.get("loaderData", {})
-            page_data = loader.get("search_(keyword)/page") or loader.get("search_page") or {}
-            raw_list = page_data.get("searchList", [])
-            results = []
-            for item in raw_list:
-                vd = item.get("video_data", {})
-                sid = vd.get("series_id") or item.get("series_id")
-                if not sid:
-                    continue
-                name = item.get("name") or vd.get("series_title") or "Unknown"
-                ep_cnt = vd.get("episode_cnt") or 0
-                cover = vd.get("series_cover") or ""
-                intro = vd.get("series_intro") or ""
-                tags = vd.get("category_list") or vd.get("genre") or []
-                tag_names = [t.get("name") if isinstance(t, dict) else str(t) for t in tags]
-
-                badge = f"{ep_cnt} ភាគពេញ" if ep_cnt else "គ្រប់ភាគ"
-
-                results.append({
-                    "series_id": str(sid),
-                    "title": name,
-                    "cover": cover,
-                    "badge": badge,
-                    "episode_cnt": ep_cnt,
-                    "intro": intro,
-                    "tags": tag_names[:4]
-                })
-            return results
+                    results.append({
+                        "series_id": str(sid),
+                        "title": name,
+                        "cover": cover,
+                        "badge": badge,
+                        "episode_cnt": ep_cnt,
+                        "intro": intro,
+                        "tags": tag_names[:4]
+                    })
+                if results:
+                    return results
         except Exception as e:
             print("[HongguoClient] Error parsing search results:", e)
+
+        # Fallback: search live homepage & category feeds (web /search SSR is gated by bdms JS)
+        kw_lower = keyword.strip().lower()
+        if not kw_lower:
             return []
+        fallback_hits = []
+        seen_sids = set()
+        try:
+            for sec in self.get_homepage_sections():
+                for v in sec.get("videos", []):
+                    sid = str(v.get("series_id") or "")
+                    title_l = (v.get("title") or "").lower()
+                    intro_l = (v.get("intro") or "").lower()
+                    if sid and sid not in seen_sids and (kw_lower in title_l or kw_lower in intro_l):
+                        seen_sids.add(sid)
+                        fallback_hits.append(v)
+            for cat in ("real-drama", "comic-drama", "ai-drama", "comic"):
+                cat_res = self.get_category_dramas(cat, page=1)
+                for v in cat_res.get("items", []):
+                    sid = str(v.get("series_id") or "")
+                    title_l = (v.get("title") or "").lower()
+                    intro_l = (v.get("intro") or "").lower()
+                    if sid and sid not in seen_sids and (kw_lower in title_l or kw_lower in intro_l):
+                        seen_sids.add(sid)
+                        fallback_hits.append(v)
+                if len(fallback_hits) >= 12:
+                    break
+        except Exception as exc:
+            print(f"[HongguoClient] Search fallback error: {exc}")
+        return fallback_hits
 
     def get_series_detail(self, series_id: str) -> Optional[Dict]:
         """Fetch full series metadata, episode count, and list of episode vids."""
@@ -331,23 +356,30 @@ class HongguoClient:
 
             sd = page_data["seriesDetail"]
             series_name = sd.get("series_name") or f"Series_{series_id}"
-            vids = list(sd.get("vid_list", []))
+            web_vids = list(sd.get("vid_list", []))
+            vids = list(web_vids)
             total_cnt = int(sd.get("episode_cnt") or len(vids))
             cover = sd.get("series_cover") or ""
             intro = sd.get("series_intro") or ""
             accessible_cnt = int(sd.get("accessible_episode_cnt", 3))
 
             # ALWAYS fetch full episode list via Android API (web page episode_cnt is capped at
-            # preview count and vid_list may also be truncated — both can equal the same small number).
-            # fetch_full_episode_list uses 4-method fallback: signed → unsigned vid_detail → pagination → scrape.
+            # preview count and vid_list is truncated to 3-5 preview v1_... hashes).
+            android_vids: List[str] = []
             try:
                 fetched_eps = hongguo_resolver.fetch_full_episode_list(series_id)
                 if fetched_eps:
-                    vids = [ep["vid"] for ep in fetched_eps]
+                    android_vids = [ep["vid"] for ep in fetched_eps]
+                    if len(android_vids) > len(web_vids):
+                        # Preserve working web v1_ hashes for free preview eps, append Android vids for rest
+                        vids = [
+                            str(web_vids[i]) if i < len(web_vids) and web_vids[i] else str(android_vids[i])
+                            for i in range(len(android_vids))
+                        ]
+                        accessible_cnt = min(accessible_cnt, max(len(web_vids), 3), 3)
+                    else:
+                        vids = android_vids
                     total_cnt = max(total_cnt, len(vids))
-                    # accessible_cnt from web page is unreliable (equals preview count);
-                    # keep it capped to 3 free eps so VIP bypass applies to the rest.
-                    accessible_cnt = min(accessible_cnt, 3)
                     print(f"[HongguoClient] Full episode list: {len(vids)} eps (web reported {sd.get('episode_cnt', '?')})")
             except Exception as exc:
                 print(f"[HongguoClient] Full episode catalog fallback warning: {exc}")
@@ -359,13 +391,13 @@ class HongguoClient:
                 elif isinstance(t, str) and t.strip():
                     tags.append(t.strip())
 
-            # vids is now always the full list (fetch_full_episode_list updated it in-place)
             episodes = []
             for i, vid in enumerate(vids):
                 is_free = (i < accessible_cnt)
                 episodes.append({
                     "index": i + 1,
                     "vid": str(vid),
+                    "android_vid": str(android_vids[i]) if i < len(android_vids) else str(vid),
                     "series_id": str(series_id),
                     "title": f"Episode {i + 1:02d}",
                     "is_accessible": True,  # All episodes downloadable via VIP resolver

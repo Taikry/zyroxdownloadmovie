@@ -316,6 +316,47 @@ class YoukuClient:
 
         return results
 
+    @staticmethod
+    def _parse_best_mirror_entries(play_str: str) -> List[Dict[str, Any]]:
+        """Split vod_play_url by $$$ source groups first and parse the cleanest HLS/MP4 group."""
+        if not play_str:
+            return []
+        best_eps: List[Dict[str, Any]] = []
+        best_score = -1
+        for group in play_str.split("$$$"):
+            entries = [e for e in group.split("#") if "$" in e]
+            if not entries:
+                continue
+            parsed: List[Dict[str, Any]] = []
+            seen_nums = set()
+            direct_stream_cnt = 0
+            for idx, entry in enumerate(entries, 1):
+                ep_name, stream_link = entry.split("$", 1)
+                stream_link = stream_link.strip()
+                if ".m3u8" in stream_link or ".mp4" in stream_link:
+                    direct_stream_cnt += 1
+                m_idx = re.search(r'(\d+)', ep_name)
+                num = int(m_idx.group(1)) if m_idx else idx
+                while num in seen_nums:
+                    num += 1
+                seen_nums.add(num)
+                parsed.append({
+                    "index": num,
+                    "id": stream_link,
+                    "chapter_id": stream_link,
+                    "title": f"Episode {num:02d} ({ep_name.strip()})",
+                    "is_locked": False,
+                    "unlocked": True,
+                    "video_url": stream_link,
+                    "badge": "Youku FHD"
+                })
+            score = direct_stream_cnt * 1000 + len(parsed)
+            if score > best_score:
+                best_score = score
+                best_eps = parsed
+        best_eps.sort(key=lambda e: e["index"])
+        return best_eps
+
     def get_series_detail(self, url_or_id: str) -> Dict[str, Any]:
         """Fetch full series metadata and complete episode list for Youku"""
         clean_input = url_or_id.strip()
@@ -339,24 +380,9 @@ class YoukuClient:
                     title = v_item.get("vod_name") or title
                     cover = v_item.get("vod_pic") or cover
                     intro = v_item.get("vod_content") or v_item.get("vod_blurb") or intro
-                    play_str = v_item.get("vod_play_url", "")
-                    ep_entries = [e for e in play_str.split("#") if "$" in e]
-                    if ep_entries:
-                        episodes = []
-                        for idx, entry in enumerate(ep_entries, 1):
-                            ep_name, stream_link = entry.split("$", 1)
-                            m_idx = re.search(r'(\d+)', ep_name)
-                            num = int(m_idx.group(1)) if m_idx else idx
-                            episodes.append({
-                                "index": num,
-                                "id": stream_link.strip(),
-                                "chapter_id": stream_link.strip(),
-                                "title": f"Episode {num:02d} ({ep_name.strip()})",
-                                "is_locked": False,
-                                "unlocked": True,
-                                "video_url": stream_link.strip(),
-                                "badge": "Youku FHD"
-                            })
+                    parsed_eps = self._parse_best_mirror_entries(v_item.get("vod_play_url", ""))
+                    if parsed_eps:
+                        episodes = parsed_eps
             except Exception as e:
                 print(f"[Youku] direct vod lookup error: {e}")
 
@@ -390,46 +416,57 @@ class YoukuClient:
         if clean_en:
             search_terms.append(clean_en)
 
-        for term in search_terms:
-            for api in self.MIRROR_APIS:
-                try:
-                    url = api + quote(term)
-                    resp = self.session.get(url, timeout=6).json()
-                    for item in resp.get("list", []):
-                        item_name = item.get("vod_name", "")
-                        vod_play_url = item.get("vod_play_url", "")
-                        if not vod_play_url:
-                            continue
+        if not episodes:
+            for term in search_terms:
+                for api in self.MIRROR_APIS:
+                    try:
+                        url = api + quote(term)
+                        resp = self.session.get(url, timeout=6).json()
+                        for item in resp.get("list", []):
+                            vod_play_url = item.get("vod_play_url", "")
+                            if not vod_play_url:
+                                continue
 
-                        cover = cover or item.get("vod_pic", "")
-                        intro = intro or item.get("vod_content", "") or item.get("vod_blurb", "")
+                            cover = cover or item.get("vod_pic", "")
+                            intro = intro or item.get("vod_content", "") or item.get("vod_blurb", "")
 
-                        ep_entries = [e for e in vod_play_url.split("#") if "$" in e]
-                        if ep_entries:
-                            episodes = []
-                            for idx, entry in enumerate(ep_entries, 1):
-                                ep_name, stream_link = entry.split("$", 1)
-                                m_idx = re.search(r'(\d+)', ep_name)
-                                num = int(m_idx.group(1)) if m_idx else idx
-                                episodes.append({
-                                    "index": num,
-                                    "id": stream_link.strip(),
-                                    "chapter_id": stream_link.strip(),
-                                    "title": f"Episode {num:02d} ({ep_name.strip()})",
-                                    "is_locked": False,
-                                    "unlocked": True,
-                                    "video_url": stream_link.strip(),
-                                    "badge": "Youku FHD"
-                                })
+                            parsed_eps = self._parse_best_mirror_entries(vod_play_url)
+                            if parsed_eps:
+                                episodes = parsed_eps
+                                break
+                        if episodes:
                             break
-                    if episodes:
-                        break
-                except Exception:
-                    continue
-            if episodes:
-                break
+                    except Exception:
+                        continue
+                if episodes:
+                    break
 
-        # 4. Fallback synthetic episodes if mirror search was empty
+        # 4. Try Youku official show API (no login needed for metadata)
+        if not episodes and vid and vid.startswith("X"):
+            try:
+                api_url = f"https://openapi.youku.com/v2/shows/playlist.json?client_id=53e6cc67237fc59a&show_id={vid}&count=100"
+                resp = self.session.get(api_url, timeout=10)
+                if resp.status_code == 200:
+                    data = resp.json()
+                    videos = data.get("videos", {}).get("video", [])
+                    if videos:
+                        episodes = []
+                        for idx, v in enumerate(videos, 1):
+                            stream_url = v.get("link") or f"https://v.youku.com/v_show/id_{v.get('videoid', vid)}.html"
+                            episodes.append({
+                                "index": idx,
+                                "id": stream_url,
+                                "chapter_id": stream_url,
+                                "title": v.get("title") or f"Episode {idx:02d}",
+                                "is_locked": False,
+                                "unlocked": True,
+                                "video_url": stream_url,
+                                "badge": "Youku HD"
+                            })
+            except Exception as exc:
+                print(f"[Youku] official show API error: {exc}")
+
+        # 5. Fallback synthetic episodes if all sources empty
         if not episodes:
             ep_count = total_episodes if total_episodes > 0 else 24
             for i in range(1, ep_count + 1):
@@ -649,3 +686,4 @@ class YoukuClient:
         except Exception as exc:
             print(f"[YoukuClient] download error: {exc}")
             return False
+
