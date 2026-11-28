@@ -338,21 +338,13 @@ class HongguoClient:
             accessible_cnt = int(sd.get("accessible_episode_cnt", 3))
 
             # If web page only exposes preview vid_list (< total_cnt), fetch full catalog via Android API
-            full_video_list = []
-            if len(vids) < total_cnt and getattr(hongguo_resolver, "core_sixgod", None) is not None:
+            # Uses fetch_full_episode_list which works with OR without liushen (3-method fallback)
+            if len(vids) < total_cnt:
                 try:
-                    dk = hongguo_resolver.get_device_keys()
-                    iid, did = dk.get("install_id", ""), dk.get("device_id", "")
-                    api_url = (
-                        f"https://api5-normal-sinfonlineb.fqnovel.com/novel/player/video_detail/v1/"
-                        f"?series_id={series_id}&iid={iid}&device_id={did}&aid=8662&app_name=novelread"
-                        f"&version_code=71332&version_name=7.1.3.32&device_platform=android&os=android"
-                    )
-                    surl, shdr, _ = hongguo_resolver.sign_json_request_with_liushen(api_url, {}, dk)
-                    api_res = requests.get(surl, headers=shdr, timeout=12)
-                    if api_res.status_code == 200:
-                        vd = api_res.json().get("data", {}).get("video_data", {})
-                        full_video_list = vd.get("video_list") or []
+                    fetched_eps = hongguo_resolver.fetch_full_episode_list(series_id)
+                    if len(fetched_eps) > len(vids):
+                        vids = [ep["vid"] for ep in fetched_eps]
+                        total_cnt = max(total_cnt, len(vids))
                 except Exception as exc:
                     print(f"[HongguoClient] Full episode catalog fallback warning: {exc}")
 
@@ -363,32 +355,19 @@ class HongguoClient:
                 elif isinstance(t, str) and t.strip():
                     tags.append(t.strip())
 
+            # vids is now always the full list (fetch_full_episode_list updated it in-place)
             episodes = []
-            if full_video_list and len(full_video_list) > len(vids):
-                for i, ep_item in enumerate(full_video_list):
-                    ep_vid = str(vids[i]) if i < len(vids) else str(ep_item.get("vid", ""))
-                    is_free = (i < accessible_cnt)
-                    episodes.append({
-                        "index": i + 1,
-                        "vid": ep_vid,
-                        "series_id": str(series_id),
-                        "title": f"Episode {i + 1:02d}",
-                        "is_accessible": True,
-                        "is_free": is_free,
-                        "is_vip": not is_free,
-                    })
-            else:
-                for i, vid in enumerate(vids):
-                    is_free = (i < accessible_cnt)
-                    episodes.append({
-                        "index": i + 1,
-                        "vid": str(vid),
-                        "series_id": str(series_id),
-                        "title": f"Episode {i + 1:02d}",
-                        "is_accessible": True,  # All episodes are downloadable via VIP resolver!
-                        "is_free": is_free,
-                        "is_vip": not is_free,
-                    })
+            for i, vid in enumerate(vids):
+                is_free = (i < accessible_cnt)
+                episodes.append({
+                    "index": i + 1,
+                    "vid": str(vid),
+                    "series_id": str(series_id),
+                    "title": f"Episode {i + 1:02d}",
+                    "is_accessible": True,  # All episodes downloadable via VIP resolver
+                    "is_free": is_free,
+                    "is_vip": not is_free,
+                })
 
             return {
                 "series_id": str(series_id),
