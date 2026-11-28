@@ -337,16 +337,20 @@ class HongguoClient:
             intro = sd.get("series_intro") or ""
             accessible_cnt = int(sd.get("accessible_episode_cnt", 3))
 
-            # If web page only exposes preview vid_list (< total_cnt), fetch full catalog via Android API
-            # Uses fetch_full_episode_list which works with OR without liushen (3-method fallback)
-            if len(vids) < total_cnt:
-                try:
-                    fetched_eps = hongguo_resolver.fetch_full_episode_list(series_id)
-                    if len(fetched_eps) > len(vids):
-                        vids = [ep["vid"] for ep in fetched_eps]
-                        total_cnt = max(total_cnt, len(vids))
-                except Exception as exc:
-                    print(f"[HongguoClient] Full episode catalog fallback warning: {exc}")
+            # ALWAYS fetch full episode list via Android API (web page episode_cnt is capped at
+            # preview count and vid_list may also be truncated — both can equal the same small number).
+            # fetch_full_episode_list uses 4-method fallback: signed → unsigned vid_detail → pagination → scrape.
+            try:
+                fetched_eps = hongguo_resolver.fetch_full_episode_list(series_id)
+                if fetched_eps:
+                    vids = [ep["vid"] for ep in fetched_eps]
+                    total_cnt = max(total_cnt, len(vids))
+                    # accessible_cnt from web page is unreliable (equals preview count);
+                    # keep it capped to 3 free eps so VIP bypass applies to the rest.
+                    accessible_cnt = min(accessible_cnt, 3)
+                    print(f"[HongguoClient] Full episode list: {len(vids)} eps (web reported {sd.get('episode_cnt', '?')})")
+            except Exception as exc:
+                print(f"[HongguoClient] Full episode catalog fallback warning: {exc}")
 
             tags = []
             for t in (sd.get("tags") or sd.get("category_list") or []):

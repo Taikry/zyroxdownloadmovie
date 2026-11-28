@@ -1303,19 +1303,50 @@ def _replace_sinf(data: bytearray) -> None:
 
 def fetch_full_episode_list(series_id: str, max_pages: int = 50) -> List[Dict[str, Any]]:
     """
-    Fetch ALL episodes for a Hongguo series via the Android API.
-    Works in two modes:
-      1. Signed mode (when core_sixgod is available): uses liushen signature.
-      2. Fallback unsigned mode: calls the public series_detail API directly
-         with device credentials only (works without liushen on Render/cloud).
-    Returns a list of dicts with keys: index, vid, series_id, title,
-    is_accessible, is_free, is_vip.
+    Fetch ALL episodes for a Hongguo series using multiple API fallback methods.
+    ALWAYS called (web page episode_cnt and vid_list are both capped at preview count).
+    Method A: Signed Android API (when liushen/core_sixgod available).
+    Method B1: Unsigned video_detail/v1 endpoint.
+    Method B2: Unsigned series_detail/v1 with item_index pagination.
+    Method C: Web page HTML __remixContext JSON extraction.
+    Returns list of dicts: index, vid, series_id, title, is_accessible, is_free, is_vip.
     """
     device_keys = get_device_keys()
     iid = device_keys.get("install_id", "")
     did = device_keys.get("device_id", "")
-
     all_vids: List[str] = []
+
+    def _extract_vids_from_body(body: dict) -> List[str]:
+        """Deep-extract vid values from any API response shape."""
+        found: List[str] = []
+        def _walk(obj):
+            if isinstance(obj, dict):
+                # Direct vid_list at any level
+                raw = obj.get("vid_list")
+                if isinstance(raw, list) and raw:
+                    for v in raw:
+                        sv = str(v).strip()
+                        if sv and sv != "0" and sv not in found:
+                            found.append(sv)
+                # item_list / episode_list / video_list items with vid field
+                for key in ("item_list", "episode_list", "video_list"):
+                    items = obj.get(key)
+                    if isinstance(items, list):
+                        for item in items:
+                            if isinstance(item, dict):
+                                for vk in ("vid", "video_id", "id"):
+                                    sv = str(item.get(vk) or "").strip()
+                                    if sv and sv != "0" and sv not in found:
+                                        found.append(sv)
+                                        break
+                for v in obj.values():
+                    if isinstance(v, (dict, list)):
+                        _walk(v)
+            elif isinstance(obj, list):
+                for item in obj:
+                    _walk(item)
+        _walk(body)
+        return found
 
     # ── Method A: Signed Android API (video_detail/v1) ───────────────────────
     if core_sixgod is not None:
@@ -1328,117 +1359,118 @@ def fetch_full_episode_list(series_id: str, max_pages: int = 50) -> List[Dict[st
             signed_url, signed_headers, _ = sign_json_request_with_liushen(api_url, {}, device_keys)
             resp = requests.get(signed_url, headers=signed_headers, timeout=15)
             if resp.status_code == 200:
-                vd = resp.json().get("data", {}).get("video_data", {})
-                raw_list = vd.get("video_list") or []
-                for item in raw_list:
-                    v = str(item.get("vid", "")).strip()
-                    if v and v != "0":
-                        all_vids.append(v)
+                all_vids = _extract_vids_from_body(resp.json())
                 if all_vids:
-                    print(f"[hongguo_resolver] fetch_full_episode_list signed OK: {len(all_vids)} eps")
+                    print(f"[hongguo_resolver] fetch_full_ep A-signed OK: {len(all_vids)} eps")
         except Exception as exc:
-            print(f"[hongguo_resolver] fetch_full_episode_list signed failed: {exc}")
+            print(f"[hongguo_resolver] fetch_full_ep A-signed failed: {exc}")
             all_vids = []
 
-    # ── Method B: Unsigned series_detail pagination (no liushen needed) ───────
+    # ── Method B1: Unsigned video_detail/v1 (no liushen) ─────────────────────
     if not all_vids:
         try:
-            # Page through the series_detail API (each page returns up to 100 episodes)
-            for page_num in range(1, max_pages + 1):
+            url = (
+                f"https://api5-normal-sinfonlineb.fqnovel.com/novel/player/video_detail/v1/"
+                f"?series_id={series_id}&iid={iid}&device_id={did}&aid=8662&app_name=novelread"
+                f"&version_code=71332&version_name=7.1.3.32&device_platform=android&os=android"
+            )
+            resp = requests.get(url, headers={"User-Agent": USER_AGENT}, timeout=15)
+            if resp.status_code == 200:
+                all_vids = _extract_vids_from_body(resp.json())
+                if all_vids:
+                    print(f"[hongguo_resolver] fetch_full_ep B1-unsigned vid_detail OK: {len(all_vids)} eps")
+        except Exception as exc:
+            print(f"[hongguo_resolver] fetch_full_ep B1-unsigned vid_detail failed: {exc}")
+
+    # ── Method B2: Unsigned series_detail/v1 with item_index pagination ───────
+    if not all_vids:
+        try:
+            item_index = 0
+            for _ in range(max_pages):
                 url = (
                     f"https://api5-normal-sinfonlineb.fqnovel.com/novel/player/series_detail/v1/"
                     f"?series_id={series_id}&iid={iid}&device_id={did}&aid=8662&app_name=novelread"
                     f"&version_code=71332&version_name=7.1.3.32&device_platform=android&os=android"
-                    f"&page_index={page_num}&page_size=100"
+                    f"&item_index={item_index}&page_size=100"
                 )
-                headers = {"User-Agent": USER_AGENT}
-                resp = requests.get(url, headers=headers, timeout=15)
+                resp = requests.get(url, headers={"User-Agent": USER_AGENT}, timeout=15)
                 if resp.status_code != 200:
                     break
                 body = resp.json()
-                data = body.get("data") or {}
-                series_data = data.get("series") or data.get("seriesDetail") or data
-                vid_list = (
-                    series_data.get("vid_list")
-                    or data.get("vid_list")
-                    or body.get("data", {}).get("vid_list")
-                    or []
-                )
-                # Also check item_list / episode_list structures
-                if not vid_list:
-                    items = (
-                        data.get("item_list")
-                        or data.get("episode_list")
-                        or series_data.get("item_list")
-                        or series_data.get("episode_list")
-                        or []
-                    )
-                    for item in items:
-                        if isinstance(item, dict):
-                            v = str(item.get("vid") or item.get("video_id") or "").strip()
-                            if v and v != "0":
-                                vid_list.append(v)
-                        elif isinstance(item, (int, str)):
-                            v = str(item).strip()
-                            if v and v != "0":
-                                vid_list.append(v)
-
-                page_vids = []
-                for v in vid_list:
-                    sv = str(v).strip()
-                    if sv and sv != "0" and sv not in all_vids:
-                        page_vids.append(sv)
-
-                if not page_vids:
+                page_vids = _extract_vids_from_body(body)
+                new_vids = [v for v in page_vids if v not in all_vids]
+                if not new_vids:
                     break
-                all_vids.extend(page_vids)
-
-                total_cnt = int(
-                    series_data.get("episode_cnt")
-                    or data.get("episode_cnt")
-                    or body.get("data", {}).get("episode_cnt")
-                    or 0
-                )
+                all_vids.extend(new_vids)
+                # Check total count from API
+                data = body.get("data") or {}
+                def _get_ep_cnt(d):
+                    for k in ("episode_cnt", "total_episode_cnt", "total_cnt"):
+                        v = d.get(k)
+                        if v:
+                            try: return int(v)
+                            except: pass
+                    for val in d.values():
+                        if isinstance(val, dict):
+                            r = _get_ep_cnt(val)
+                            if r: return r
+                    return 0
+                total_cnt = _get_ep_cnt(data)
                 if total_cnt and len(all_vids) >= total_cnt:
                     break
-                # If page returned fewer than 100 items, we've reached the end
-                if len(page_vids) < 100:
+                if len(new_vids) < 100:
                     break
-
+                item_index += len(new_vids)
             if all_vids:
-                print(f"[hongguo_resolver] fetch_full_episode_list unsigned OK: {len(all_vids)} eps")
+                print(f"[hongguo_resolver] fetch_full_ep B2-pagination OK: {len(all_vids)} eps")
         except Exception as exc:
-            print(f"[hongguo_resolver] fetch_full_episode_list unsigned failed: {exc}")
+            print(f"[hongguo_resolver] fetch_full_ep B2-pagination failed: {exc}")
             all_vids = []
 
-    # ── Method C: Scrape web player HTML for complete vid_list ───────────────
+    # ── Method C: Web player HTML __remixContext JSON extraction ─────────────
     if not all_vids:
         try:
             web_url = f"https://hongguoduanju.com/player/{series_id}"
             headers = {
                 "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
                               "(KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36",
-                "Accept": "text/html",
+                "Accept": "text/html,application/xhtml+xml",
             }
             resp = requests.get(web_url, headers=headers, timeout=20)
             if resp.status_code == 200:
-                # Try JSON inside __REMIX_CONTEXT__ or window.__remixContext
-                for pattern in [
-                    r'"vid_list"\s*:\s*(\[[^\]]+\])',
-                    r"'vid_list'\s*:\s*(\[[^\]]+\])",
-                ]:
-                    m = re.search(pattern, resp.text)
-                    if m:
-                        raw_vids = json.loads(m.group(1))
-                        for v in raw_vids:
-                            sv = str(v).strip()
-                            if sv and sv != "0":
-                                all_vids.append(sv)
-                        if all_vids:
-                            print(f"[hongguo_resolver] fetch_full_episode_list web-scrape OK: {len(all_vids)} eps")
-                            break
+                html = resp.text
+                # Method C1: Extract full __remixContext JSON blob
+                m = re.search(r'window\.__remixContext\s*=\s*(\{.+?\});\s*</script>', html, re.DOTALL)
+                if not m:
+                    m = re.search(r'__remixContext\s*=\s*(\{.+?\});\s*</script>', html, re.DOTALL)
+                if m:
+                    try:
+                        ctx = json.loads(m.group(1))
+                        all_vids = _extract_vids_from_body(ctx)
+                    except Exception:
+                        pass
+                # Method C2: Regex extract vid_list array directly
+                if not all_vids:
+                    for pattern in [
+                        r'"vid_list"\s*:\s*(\[\s*\d[\d,\s]*\])',
+                        r"'vid_list'\s*:\s*(\[\s*\d[\d,\s]*\])",
+                    ]:
+                        m = re.search(pattern, html)
+                        if m:
+                            try:
+                                raw = json.loads(m.group(1))
+                                for v in raw:
+                                    sv = str(v).strip()
+                                    if sv and sv != "0":
+                                        all_vids.append(sv)
+                                if all_vids:
+                                    break
+                            except Exception:
+                                pass
+                if all_vids:
+                    print(f"[hongguo_resolver] fetch_full_ep C-webscrape OK: {len(all_vids)} eps")
         except Exception as exc:
-            print(f"[hongguo_resolver] fetch_full_episode_list web-scrape failed: {exc}")
+            print(f"[hongguo_resolver] fetch_full_ep C-webscrape failed: {exc}")
 
     # ── Build episode dicts ───────────────────────────────────────────────────
     if not all_vids:
