@@ -246,6 +246,21 @@ class BakongSubscriptionService:
                     """
                 )
                 conn.execute("INSERT OR IGNORE INTO site_counters (key, value) VALUES ('total_visits', 0)")
+                conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS trial_claims (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        hwid TEXT NOT NULL UNIQUE,
+                        user_id TEXT DEFAULT '',
+                        user_email TEXT DEFAULT '',
+                        client_ip TEXT DEFAULT '',
+                        license_key TEXT NOT NULL,
+                        expires_at TEXT NOT NULL,
+                        created_at REAL NOT NULL
+                    )
+                    """
+                )
+                conn.execute("CREATE INDEX IF NOT EXISTS idx_trial_user ON trial_claims(user_id)")
                 conn.execute("CREATE INDEX IF NOT EXISTS idx_orders_md5 ON subscription_orders(md5)")
                 conn.execute("CREATE INDEX IF NOT EXISTS idx_orders_hwid ON subscription_orders(hwid)")
                 conn.execute("CREATE INDEX IF NOT EXISTS idx_orders_user ON subscription_orders(user_id)")
@@ -1224,15 +1239,117 @@ class BakongSubscriptionService:
                 FROM subscription_orders
                 """
             ).fetchone()
+            trial_claims = conn.execute("SELECT COUNT(*) FROM trial_claims").fetchone()[0]
             return {
                 "online_users": int(online_users),
                 "total_users": int(total_users),
                 "total_visits": total_visits,
                 "total_orders": int(orders_row["total_orders"] or 0),
                 "paid_orders": int(orders_row["paid_orders"] or 0),
+                "trial_claims": int(trial_claims),
                 "revenue_usd": round(float(orders_row["revenue_usd"] or 0.0), 2),
                 "revenue_khr": int(round(float(orders_row["revenue_khr"] or 0))),
             }
+
+    def check_trial_eligibility(self, hwid: str) -> Dict[str, Any]:
+        clean_hwid = (hwid or "").strip().upper()
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT hwid, expires_at, created_at FROM trial_claims WHERE hwid = ?",
+                (clean_hwid,),
+            ).fetchone()
+            if row:
+                return {
+                    "eligible": False,
+                    "hwid": clean_hwid,
+                    "expires_at": row["expires_at"],
+                    "message": "កុំព្យូទ័រនេះបានប្រើ Free Trial 3 ថ្ងៃរួចហើយ",
+                }
+            return {"eligible": True, "hwid": clean_hwid, "days": 3}
+
+    def claim_free_trial(
+        self,
+        hwid: str,
+        user_id: str = "",
+        user_email: str = "",
+        client_ip: str = "",
+    ) -> Dict[str, Any]:
+        """Issue a one-time free 3-day TRIAL license key per HWID (and per user account)."""
+        clean_hwid = (hwid or "").strip().upper()
+        if not is_valid_hwid(clean_hwid):
+            raise ValueError("ទម្រង់ HWID មិនត្រឹមត្រូវទេ (ត្រូវតែជា TK-XXXX-XXXX-XXXX)")
+
+        clean_uid = (user_id or "").strip()
+        clean_email = (user_email or "").strip().lower()
+        now_ts = time.time()
+
+        with self._lock:
+            with self._connect() as conn:
+                by_hwid = conn.execute(
+                    "SELECT license_key, expires_at FROM trial_claims WHERE hwid = ?",
+                    (clean_hwid,),
+                ).fetchone()
+                if by_hwid:
+                    raise ValueError(
+                        "កុំព្យូទ័រនេះ (HWID) បានទទួល Free Trial 3 ថ្ងៃរួចហើយ! សូមជ្រើសរើសកញ្ចប់ VIP ដើម្បីបន្តប្រើប្រាស់។"
+                    )
+                if clean_uid:
+                    by_user = conn.execute(
+                        "SELECT hwid FROM trial_claims WHERE user_id = ?",
+                        (clean_uid,),
+                    ).fetchone()
+                    if by_user:
+                        raise ValueError(
+                            "គណនីរបស់អ្នកបានទទួល Free Trial 3 ថ្ងៃរួចហើយ!"
+                        )
+
+                key = generate_key(hwid=clean_hwid, days=3, tier="TRIAL")
+                expires_at = (datetime.now() + timedelta(days=3)).strftime("%Y-%m-%d")
+                conn.execute(
+                    """
+                    INSERT INTO trial_claims (hwid, user_id, user_email, client_ip, license_key, expires_at, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (clean_hwid, clean_uid, clean_email, (client_ip or "")[:64], key, expires_at, now_ts),
+                )
+                conn.commit()
+
+        # Optional Telegram admin notification
+        try:
+            cfg = load_config()
+            token = _env_or_cfg("TELEGRAM_BOT_TOKEN", cfg, "telegram_bot_token", "")
+            raw_ids = os.getenv("TELEGRAM_ADMIN_IDS", "")
+            admin_ids = (
+                [int(x.strip()) for x in raw_ids.split(",") if x.strip().lstrip("-").isdigit()]
+                if raw_ids.strip()
+                else [int(x) for x in cfg.get("telegram_admin_ids", [])]
+            )
+            if token and admin_ids:
+                msg = (
+                    f"🎁 **[FREE TRIAL 3 DAYS] មានភ្ញៀវទទួល Key សាកល្បង!**\n\n"
+                    f"💻 **HWID:** `{clean_hwid}`\n"
+                    f"📅 **ផុតកំណត់:** `{expires_at}`\n"
+                    f"🔑 **Key:** `{key}`"
+                )
+                for adm_id in admin_ids:
+                    requests.post(
+                        f"https://api.telegram.org/bot{token}/sendMessage",
+                        json={"chat_id": adm_id, "text": msg, "parse_mode": "Markdown"},
+                        timeout=6,
+                    )
+        except Exception:
+            pass
+
+        return {
+            "success": True,
+            "is_trial": True,
+            "tier": "TRIAL",
+            "days": 3,
+            "hwid": clean_hwid,
+            "key": key,
+            "expires_at": expires_at,
+            "plan_name": "Free Trial 3 ថ្ងៃ ($0.00)",
+        }
 
 
 bakong_service = BakongSubscriptionService()

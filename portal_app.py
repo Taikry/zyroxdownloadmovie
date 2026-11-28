@@ -571,6 +571,38 @@ async def telegram_redirect_callback(request: Request):
 
 # ─── Plans, Bakong KHQR Checkout & Customer Orders ───────────────────────────
 
+@app.get("/api/trial/check")
+async def check_free_trial(hwid: str = Query(..., min_length=4)):
+    """Check whether a given HWID is eligible for a free 3-day trial."""
+    clean_hwid = hwid.strip().upper()
+    if not is_valid_hwid(clean_hwid):
+        raise HTTPException(status_code=400, detail="ទម្រង់ HWID មិនត្រឹមត្រូវទេ (TK-XXXX-XXXX-XXXX)")
+    return bakong_service.check_trial_eligibility(clean_hwid)
+
+
+@app.post("/api/trial/claim")
+async def claim_free_trial(request: Request, payload: Dict[str, Any] = Body(...)):
+    """Claim a one-time free 3-day TRIAL license key for a valid HWID."""
+    hwid = str(payload.get("hwid", "")).strip().upper()
+    if not is_valid_hwid(hwid):
+        raise HTTPException(
+            status_code=400,
+            detail="ទម្រង់ HWID មិនត្រឹមត្រូវទេ! សូមបញ្ចូលទម្រង់ TK-XXXX-XXXX-XXXX",
+        )
+    user = _get_current_user(request)
+    fwd = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+    client_ip = fwd or (request.client.host if request.client else "")
+    try:
+        return bakong_service.claim_free_trial(
+            hwid=hwid,
+            user_id=user["user_id"] if user else "",
+            user_email=user.get("email", "") if user else "",
+            client_ip=client_ip,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
 @app.get("/api/plans")
 async def get_plans():
     """Public plans, pricing, and enabled KHQR payment providers (no secrets)."""

@@ -330,6 +330,17 @@
         </div>
       </div>
 
+      <!-- FREE 3-DAY TRIAL BANNER -->
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px;border-radius:14px;background:linear-gradient(135deg,rgba(6,182,212,0.16),rgba(16,185,129,0.12));border:1px solid rgba(6,182,212,0.35);margin-bottom:20px;">
+        <div>
+          <div style="font-weight:800;font-size:0.98rem;color:#67e8f9;">🎁 សាកល្បងឥតគិតថ្លៃ ៣ ថ្ងៃ (Free 3-Day Trial — $0.00)</div>
+          <div style="font-size:0.82rem;color:#cbd5e1;">បញ្ចូល HWID ខាងលើ រួចចុចដើម្បីទទួល Key សាកល្បង ៣ ថ្ងៃភ្លាមៗ (១ កុំព្យូទ័រ / ១ ដង)។</div>
+        </div>
+        <button type="button" class="btn btn-secondary" id="btnClaimTrial" onclick="claimFreeTrial()" style="background:linear-gradient(135deg,#06b6d4,#10b981);color:#06121e;white-space:nowrap;">
+          ទទួល Free Trial 3 ថ្ងៃ
+        </button>
+      </div>
+
       <label class="label">២. ជ្រើសរើសកញ្ចប់ VIP (Subscription Plans)</label>
       <div class="plans-grid" id="plansGrid"></div>
 
@@ -746,6 +757,36 @@
       e.target.value = e.target.value.toUpperCase();
       updateHwidHint();
     });
+
+    async function claimFreeTrial() {
+      const hwid = document.getElementById('hwidInput').value.trim().toUpperCase();
+      if (!isValidHwid(hwid)) {
+        showToast('សូមបញ្ចូល HWID ឱ្យបានត្រឹមត្រូវ (TK-XXXX-XXXX-XXXX) ជាមុនសិន!');
+        document.getElementById('hwidInput').focus();
+        return;
+      }
+      const btn = document.getElementById('btnClaimTrial');
+      btn.disabled = true;
+      try {
+        const res = await fetch('/api/trial/claim', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ hwid })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.detail || 'មិនអាចទទួល Free Trial បានទេ');
+        document.getElementById('checkoutView').classList.add('hidden');
+        document.getElementById('qrView').classList.add('hidden');
+        document.getElementById('successView').classList.remove('hidden');
+        document.getElementById('issuedKeyInput').value = data.key;
+        document.getElementById('issuedMeta').textContent = `${data.plan_name} • HWID: ${data.hwid} • ផុតកំណត់៖ ${data.expires_at}`;
+        showToast('អបអរសាទរ! ទទួលបាន Free Trial 3 ថ្ងៃជោគជ័យ');
+      } catch (err) {
+        showToast(err.message);
+      } finally {
+        btn.disabled = false;
+      }
+    }
 
     async function createOrder() {
       const hwid = document.getElementById('hwidInput').value.trim().toUpperCase();
