@@ -24,9 +24,9 @@ pycryptodome==3.18.0
 pycryptodomex==3.23.0
 pydantic==2.13.5
 pydantic_core==2.46.5
-pywin32==312
+pywin32==312; sys_platform == "win32"
 requests==2.27.1
-shadowcopy==0.0.4
+shadowcopy==0.0.4; sys_platform == "win32"
 snowland-smx==0.3.1
 starlette==1.7.0
 stringcase==1.2.0
@@ -35,8 +35,8 @@ typing_extensions==4.16.0
 urllib3==1.26.20
 uvicorn==0.54.0
 websockets==17.1
-wmi==1.5.1
-rookiepy==0.5.6
+wmi==1.5.1; sys_platform == "win32"
+rookiepy==0.5.6; sys_platform == "win32"
 edge-tts>=7.2.8
 bakong-khqr>=0.7.0
 qrcode>=8.2
