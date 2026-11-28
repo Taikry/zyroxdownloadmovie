@@ -713,24 +713,67 @@ async def get_my_orders(request: Request):
 
 @app.post("/api/license/verify")
 async def verify_license_key(payload: Dict[str, Any] = Body(...)):
-    """Verify whether a license key is valid for a specific HWID."""
+    """Verify whether a license key is valid and not expired for a specific HWID."""
+    from datetime import datetime
     hwid = str(payload.get("hwid", "")).strip().upper()
     key = str(payload.get("key", "")).strip().upper()
     if not is_valid_hwid(hwid):
         raise HTTPException(status_code=400, detail="Invalid HWID format (TK-XXXX-XXXX-XXXX)")
     parts = key.split("-")
     if len(parts) != 4 or parts[0] != "TK":
-        return {"valid": False, "message": "Invalid key format"}
+        return {"valid": False, "success": False, "message": "Invalid key format"}
     _, tier, expiry, sig = parts
     expected_sig = sign_license(hwid, tier, expiry)
     if not hmac.compare_digest(sig, expected_sig):
-        return {"valid": False, "message": "Key signature mismatch for this HWID"}
+        return {"valid": False, "success": False, "message": "Key signature mismatch for this HWID"}
+
+    if expiry in ("LIFETIME", "PERMANENT"):
+        return {
+            "valid": True,
+            "success": True,
+            "active": True,
+            "hwid": hwid,
+            "tier": tier,
+            "expires_at": "LIFETIME",
+            "days_remaining": "Lifetime",
+            "message": "License Key ត្រឹមត្រូវ និងសកម្ម (Active Lifetime)",
+        }
+
+    try:
+        exp_dt = datetime.strptime(expiry, "%Y%m%d")
+        days_left = (exp_dt - datetime.now()).days + 1
+        exp_fmt = exp_dt.strftime("%Y-%m-%d")
+    except Exception:
+        return {"valid": False, "success": False, "message": "Invalid expiry date in key"}
+
+    if days_left < 0:
+        return {
+            "valid": False,
+            "success": False,
+            "active": False,
+            "hwid": hwid,
+            "tier": tier,
+            "expires_at": exp_fmt,
+            "days_remaining": 0,
+            "message": f"License Key បានផុតកំណត់នៅថ្ងៃ {exp_fmt} (Expired)",
+        }
+
     return {
         "valid": True,
+        "success": True,
+        "active": True,
         "hwid": hwid,
         "tier": tier,
-        "expires_at": "LIFETIME" if expiry in ("LIFETIME", "PERMANENT") else f"{expiry[:4]}-{expiry[4:6]}-{expiry[6:8]}",
+        "expires_at": exp_fmt,
+        "days_remaining": days_left,
+        "message": f"License Key ត្រឹមត្រូវ និងសកម្ម (នៅសល់ {days_left} ថ្ងៃ)",
     }
+
+
+@app.post("/api/license/activate")
+async def activate_license_portal(payload: Dict[str, Any] = Body(...)):
+    """Portal alias for /api/license/verify."""
+    return await verify_license_key(payload)
 
 
 # ─── Admin Endpoints (ADMIN_SECRET or Admin Google Account) ──────────────────

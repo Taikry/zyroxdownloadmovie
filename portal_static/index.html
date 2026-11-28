@@ -393,6 +393,7 @@
         <div class="key-display">
           <input type="text" id="issuedKeyInput" readonly />
           <button class="btn btn-primary" style="width:auto;" onclick="copyIssuedKey()">Copy Key</button>
+          <button class="btn btn-secondary" style="width:auto;" onclick="activateOnLocalDesktopApp()">⚡ Activate on My PC App</button>
         </div>
         <div class="hint" id="issuedMeta"></div>
         <div style="margin-top:18px;">
@@ -403,11 +404,11 @@
 
     <!-- KEY VERIFIER -->
     <div class="card">
-      <label class="label">ពិនិត្យសុពលភាព License Key (Verify Key)</label>
+      <label class="label">ពិនិត្យសុពលភាព និងដោះសោ License Key (Verify & Activate Key)</label>
       <div class="hwid-row">
-        <input type="text" id="verifyHwid" name="verify_hwid" placeholder="HWID: TK-XXXX-XXXX-XXXX" autocomplete="off" />
-        <input type="text" id="verifyKey" name="verify_key" placeholder="Key: TK-VIP-YYYYMMDD-XXXXXXXXXXXX" autocomplete="off" />
-        <button class="btn btn-secondary" onclick="verifyLicense()">ពិនិត្យ</button>
+        <input type="text" id="verifyHwid" name="verify_hwid" placeholder="HWID: TK-XXXX-XXXX-XXXX" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')" />
+        <input type="text" id="verifyKey" name="verify_key" placeholder="Key: TK-VIP-YYYYMMDD-XXXXXXXXXXXX" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')" />
+        <button class="btn btn-secondary" onclick="verifyLicense()">ពិនិត្យ (Verify)</button>
       </div>
       <div class="hint" id="verifyResult"></div>
     </div>
@@ -918,6 +919,26 @@
       navigator.clipboard?.writeText(el.value).then(() => showToast('បានចម្លង License Key ជោគជ័យ'));
     }
 
+    async function activateOnLocalDesktopApp() {
+      const key = document.getElementById('issuedKeyInput').value.trim();
+      if (!key) return;
+      try {
+        const res = await fetch('http://127.0.0.1:8899/api/license/activate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ key })
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          showToast('🎉 បានដោះសោ VIP លើកម្មវិធីកុំព្យូទ័ររបស់អ្នកជោគជ័យ!');
+        } else {
+          showToast(data.message || 'សូម Copy Key ទៅ Paste ក្នុងកម្មវិធីលើកុំព្យូទ័រ');
+        }
+      } catch (e) {
+        showToast('សូមបើក run.bat លើកុំព្យូទ័រ ឬ Copy Key ទៅ Paste ក្នុងកម្មវិធី');
+      }
+    }
+
     async function verifyLicense() {
       const hwid = document.getElementById('verifyHwid').value.trim().toUpperCase();
       const key = document.getElementById('verifyKey').value.trim().toUpperCase();
@@ -931,7 +952,7 @@
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || 'Verify failed');
         if (data.valid) {
-          out.innerHTML = `<span class="hwid-valid">✓ Key ត្រឹមត្រូវ (${data.tier} • ផុតកំណត់៖ ${data.expires_at})</span>`;
+          out.innerHTML = `<span class="hwid-valid">✓ ${data.message || 'Key ត្រឹមត្រូវ'} (${data.tier} • ផុតកំណត់៖ ${data.expires_at})</span>`;
         } else {
           out.innerHTML = `<span class="hwid-invalid">✗ ${data.message || 'Key មិនត្រឹមត្រូវ'}</span>`;
         }
