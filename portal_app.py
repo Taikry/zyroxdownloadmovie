@@ -50,7 +50,7 @@ import urllib.parse
 from typing import Dict, Any, Optional
 
 import requests
-from fastapi import FastAPI, HTTPException, Header, Query, Body, Request, Response
+from fastapi import FastAPI, APIRouter, HTTPException, Header, Query, Body, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse, RedirectResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -71,6 +71,8 @@ app = FastAPI(
     title="Taikry-Movies VIP License & Bakong KHQR Portal",
     version="2.0.0",
 )
+
+portal_router = APIRouter()
 
 app.add_middleware(
     CORSMiddleware,
@@ -180,20 +182,20 @@ def _set_user_session_cookie(response: Response, user: Dict[str, Any], request: 
     )
 
 
-@app.get("/health")
+@portal_router.get("/health")
 async def health_check():
     return {"status": "ok", "service": "taikry-license-portal"}
 
 
 # ─── System Counter & Live Online Users ──────────────────────────────────────
 
-@app.get("/api/stats")
+@portal_router.get("/api/stats")
 async def get_system_stats():
     """Returns live online users, registered users, total visits, and VIP keys sold."""
     return bakong_service.get_system_stats()
 
 
-@app.post("/api/stats/ping")
+@portal_router.post("/api/stats/ping")
 async def ping_system_stats(
     request: Request,
     response: Response,
@@ -228,7 +230,7 @@ async def ping_system_stats(
 
 # ─── Google OAuth 2.0 Authentication ─────────────────────────────────────────
 
-@app.get("/api/auth/me")
+@portal_router.get("/api/auth/me")
 async def auth_me(request: Request):
     client_id = os.getenv("GOOGLE_CLIENT_ID", "").strip()
     client_secret = os.getenv("GOOGLE_CLIENT_SECRET", "").strip()
@@ -254,13 +256,13 @@ async def auth_me(request: Request):
     }
 
 
-@app.post("/api/auth/logout")
+@portal_router.post("/api/auth/logout")
 async def auth_logout(response: Response):
     response.delete_cookie(key=SESSION_COOKIE_NAME, path="/")
     return {"success": True}
 
 
-@app.post("/api/auth/register")
+@portal_router.post("/api/auth/register")
 async def auth_register(request: Request, payload: Dict[str, Any] = Body(...)):
     """Real-time website Sign Up (Email + Password) with instant session cookie & live stats."""
     email = str(payload.get("email", "")).strip()
@@ -288,7 +290,7 @@ async def auth_register(request: Request, payload: Dict[str, Any] = Body(...)):
     return out
 
 
-@app.post("/api/auth/login")
+@portal_router.post("/api/auth/login")
 async def auth_login(request: Request, payload: Dict[str, Any] = Body(...)):
     """Website Sign In (Email + Password) with signed HttpOnly session cookie."""
     email = str(payload.get("email", "")).strip()
@@ -314,7 +316,7 @@ async def auth_login(request: Request, payload: Dict[str, Any] = Body(...)):
     return out
 
 
-@app.get("/api/stats/stream")
+@portal_router.get("/api/stats/stream")
 async def stream_system_stats(request: Request):
     """Real-time SSE stream pushing live online users, registered users, and sales counters."""
     async def event_generator():
@@ -340,7 +342,7 @@ async def stream_system_stats(request: Request):
     )
 
 
-@app.get("/auth/google/login")
+@portal_router.get("/auth/google/login")
 async def google_oauth_login(request: Request):
     client_id = os.getenv("GOOGLE_CLIENT_ID", "").strip()
     client_secret = os.getenv("GOOGLE_CLIENT_SECRET", "").strip()
@@ -384,7 +386,7 @@ async def google_oauth_login(request: Request):
     return resp
 
 
-@app.get("/auth/google/callback")
+@portal_router.get("/auth/google/callback")
 async def google_oauth_callback(
     request: Request,
     code: Optional[str] = Query(default=None),
@@ -454,7 +456,7 @@ async def google_oauth_callback(
         return RedirectResponse(url="/?auth_error=oauth_exception", status_code=302)
 
 
-@app.post("/auth/google/token")
+@portal_router.post("/auth/google/token")
 async def google_id_token_login(request: Request, payload: Dict[str, Any] = Body(...)):
     """Verify Google Identity Services ID token and create signed HttpOnly session cookie."""
     client_id = os.getenv("GOOGLE_CLIENT_ID", "").strip()
@@ -540,7 +542,7 @@ def _verify_telegram_auth(data: Dict[str, Any]) -> Dict[str, Any]:
     )
 
 
-@app.post("/auth/telegram/token")
+@portal_router.post("/auth/telegram/token")
 async def telegram_token_login(request: Request, payload: Dict[str, Any] = Body(...)):
     """Verify Telegram Login Widget JSON payload and issue signed HttpOnly session cookie."""
     user = _verify_telegram_auth(payload)
@@ -559,7 +561,7 @@ async def telegram_token_login(request: Request, payload: Dict[str, Any] = Body(
     return out
 
 
-@app.get("/auth/telegram/callback")
+@portal_router.get("/auth/telegram/callback")
 async def telegram_redirect_callback(request: Request):
     """Handle Telegram Login Widget redirect callback (data-auth-url)."""
     params = dict(request.query_params)
@@ -571,7 +573,7 @@ async def telegram_redirect_callback(request: Request):
 
 # ─── Plans, Bakong KHQR Checkout & Customer Orders ───────────────────────────
 
-@app.get("/api/trial/check")
+@portal_router.get("/api/trial/check")
 async def check_free_trial(hwid: str = Query(..., min_length=4)):
     """Check whether a given HWID is eligible for a free 3-day trial."""
     clean_hwid = hwid.strip().upper()
@@ -580,7 +582,7 @@ async def check_free_trial(hwid: str = Query(..., min_length=4)):
     return bakong_service.check_trial_eligibility(clean_hwid)
 
 
-@app.post("/api/trial/claim")
+@portal_router.post("/api/trial/claim")
 async def claim_free_trial(request: Request, payload: Dict[str, Any] = Body(...)):
     """Claim a one-time free 3-day TRIAL license key for a valid HWID."""
     hwid = str(payload.get("hwid", "")).strip().upper()
@@ -603,7 +605,7 @@ async def claim_free_trial(request: Request, payload: Dict[str, Any] = Body(...)
         raise HTTPException(status_code=400, detail=str(exc))
 
 
-@app.get("/api/plans")
+@portal_router.get("/api/plans")
 async def get_plans():
     """Public plans, pricing, and enabled KHQR payment providers (no secrets)."""
     cfg = bakong_service.get_public_config()
@@ -626,7 +628,7 @@ async def get_plans():
     }
 
 
-@app.post("/api/payments/create")
+@portal_router.post("/api/payments/create")
 async def create_subscription_payment(request: Request, payload: Dict[str, Any] = Body(...)):
     """Create a real-time Bakong KHQR (or ABA PayWay) order for a customer's HWID."""
     hwid = str(payload.get("hwid", "")).strip().upper()
@@ -662,13 +664,13 @@ async def create_subscription_payment(request: Request, payload: Dict[str, Any] 
         raise HTTPException(status_code=500, detail=f"Payment creation failed: {exc}")
 
 
-@app.get("/api/payments/status")
+@portal_router.get("/api/payments/status")
 async def get_payment_status(tran_id: str = Query(..., min_length=4)):
     loop = asyncio.get_running_loop()
     return await loop.run_in_executor(None, lambda: bakong_service.check_status(tran_id.strip()))
 
 
-@app.get("/api/payments/stream/{tran_id}")
+@portal_router.get("/api/payments/stream/{tran_id}")
 async def stream_payment_status(tran_id: str, request: Request):
     """Real-time Server-Sent Events stream polling Bakong Open API for instant checkout updates."""
     clean_id = tran_id.strip()
@@ -701,7 +703,7 @@ async def stream_payment_status(tran_id: str, request: Request):
     )
 
 
-@app.get("/api/my/orders")
+@portal_router.get("/api/my/orders")
 async def get_my_orders(request: Request):
     """Return VIP orders & license keys belonging to the currently logged-in Google user."""
     user = _get_current_user(request)
@@ -711,7 +713,7 @@ async def get_my_orders(request: Request):
     return {"orders": orders}
 
 
-@app.post("/api/license/verify")
+@portal_router.post("/api/license/verify")
 async def verify_license_key(payload: Dict[str, Any] = Body(...)):
     """Verify whether a license key is valid and not expired for a specific HWID."""
     from datetime import datetime
@@ -778,7 +780,7 @@ async def activate_license_portal(payload: Dict[str, Any] = Body(...)):
 
 # ─── Admin Endpoints (ADMIN_SECRET or Admin Google Account) ──────────────────
 
-@app.get("/api/admin/overview")
+@portal_router.get("/api/admin/overview")
 async def admin_overview(
     request: Request,
     limit: int = Query(50, ge=1, le=200),
@@ -793,7 +795,7 @@ async def admin_overview(
     }
 
 
-@app.get("/api/admin/orders")
+@portal_router.get("/api/admin/orders")
 async def admin_list_orders(
     request: Request,
     limit: int = Query(50, ge=1, le=200),
@@ -804,7 +806,7 @@ async def admin_list_orders(
     return {"orders": bakong_service.list_orders(limit=limit)}
 
 
-@app.get("/api/admin/users")
+@portal_router.get("/api/admin/users")
 async def admin_list_users(
     request: Request,
     limit: int = Query(100, ge=1, le=500),
@@ -815,7 +817,7 @@ async def admin_list_users(
     return {"users": bakong_service.list_users(limit=limit)}
 
 
-@app.post("/api/admin/generate-key")
+@portal_router.post("/api/admin/generate-key")
 async def admin_generate_key(
     request: Request,
     payload: Dict[str, Any] = Body(...),
@@ -832,7 +834,7 @@ async def admin_generate_key(
     return {"success": True, "hwid": hwid, "days": days, "tier": tier, "key": key}
 
 
-@app.post("/api/admin/simulate")
+@portal_router.post("/api/admin/simulate")
 async def admin_simulate_paid(
     request: Request,
     payload: Dict[str, Any] = Body(...),
@@ -847,6 +849,7 @@ async def admin_simulate_paid(
     return await loop.run_in_executor(None, lambda: bakong_service.simulate_paid(tran_id))
 
 
+app.include_router(portal_router)
 app.mount("/portal-static", StaticFiles(directory=str(PORTAL_STATIC_DIR)), name="portal_static")
 
 

@@ -3910,6 +3910,240 @@ async function submitActivateLicense() {
   }
 }
 
+// ─── Unified Website Auth, Live User Counter & Free 3-Day Trial ──────────────
+let webEmailMode = 'register';
+let webGoogleEnabled = false;
+let webTelegramEnabled = false;
+let webTelegramBot = '';
+
+function updateWebStatsUI(s) {
+  if (!s) return;
+  const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = Number(v || 0).toLocaleString(); };
+  set('webStatOnline', s.online_users ?? 1);
+  set('webStatUsers', s.total_users ?? 0);
+  set('webStatSold', s.paid_orders ?? 0);
+  set('webStatTrials', s.trial_claims ?? 0);
+  set('webStatVisits', s.total_visits ?? 0);
+}
+
+async function webPingStats(isPageview = false) {
+  try {
+    const res = await fetch('/api/stats/ping', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pageview: isPageview })
+    });
+    if (res.ok) updateWebStatsUI(await res.json());
+  } catch (e) {}
+}
+
+function webStartStatsStream() {
+  if (!window.EventSource) return;
+  try {
+    const es = new EventSource('/api/stats/stream');
+    es.addEventListener('stats', (ev) => {
+      try { updateWebStatsUI(JSON.parse(ev.data)); } catch (e) {}
+    });
+  } catch (e) {}
+}
+
+async function webLoadAuthState() {
+  try {
+    const res = await fetch('/api/auth/me');
+    if (!res.ok) return;
+    const data = await res.json();
+    webGoogleEnabled = !!data.google_login_enabled;
+    webTelegramEnabled = !!data.telegram_login_enabled;
+    webTelegramBot = data.telegram_bot_username || '';
+    const outEl = document.getElementById('webAuthLoggedOut');
+    const inEl = document.getElementById('webAuthLoggedIn');
+    const badge = document.getElementById('webUserBadge');
+    if (data.authenticated && data.user) {
+      if (outEl) outEl.style.display = 'none';
+      if (inEl) inEl.style.display = 'flex';
+      const label = data.user.name || data.user.email || (data.user.username ? `@${data.user.username}` : data.user.user_id);
+      if (badge) badge.textContent = `👤 ${label}`;
+    } else {
+      if (outEl) outEl.style.display = 'flex';
+      if (inEl) inEl.style.display = 'none';
+    }
+  } catch (e) {}
+}
+
+function openWebEmailAuthModal(mode = 'register') {
+  switchWebEmailTab(mode);
+  const err = document.getElementById('webEmailAuthErr');
+  if (err) err.textContent = '';
+  const m = document.getElementById('webEmailAuthModal');
+  if (m) m.style.display = 'flex';
+}
+function closeWebEmailAuthModal() {
+  const m = document.getElementById('webEmailAuthModal');
+  if (m) m.style.display = 'none';
+}
+function switchWebEmailTab(mode) {
+  webEmailMode = mode === 'login' ? 'login' : 'register';
+  const isReg = webEmailMode === 'register';
+  const nw = document.getElementById('webAuthNameWrap');
+  if (nw) nw.style.display = isReg ? 'block' : 'none';
+  const btn = document.getElementById('btnWebEmailSubmit');
+  if (btn) btn.textContent = isReg ? 'ចុះឈ្មោះឥឡូវនេះ' : 'ចូលគណនី';
+}
+async function submitWebEmailAuth() {
+  const name = document.getElementById('webAuthName')?.value.trim() || '';
+  const email = document.getElementById('webAuthEmail')?.value.trim() || '';
+  const password = document.getElementById('webAuthPass')?.value || '';
+  const err = document.getElementById('webEmailAuthErr');
+  if (err) err.textContent = '';
+  try {
+    const url = webEmailMode === 'register' ? '/api/auth/register' : '/api/auth/login';
+    const body = webEmailMode === 'register' ? { name, email, password } : { email, password };
+    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error(data.detail || 'Authentication failed');
+    if (data.stats) updateWebStatsUI(data.stats);
+    closeWebEmailAuthModal();
+    await webLoadAuthState();
+    showToast(webEmailMode === 'register' ? 'ចុះឈ្មោះគណនីជោគជ័យ!' : 'ចូលគណនីជោគជ័យ!', 'success');
+  } catch (e) {
+    if (err) err.textContent = e.message;
+  }
+}
+
+function startWebGoogleLogin() {
+  if (!webGoogleEnabled) {
+    showToast('សូមកំណត់ GOOGLE_CLIENT_ID & SECRET លើ Render Environment ជាមុនសិន', 'error');
+    return;
+  }
+  window.location.href = '/auth/google/login';
+}
+
+function openWebTelegramModal() {
+  if (!webTelegramEnabled || !webTelegramBot) {
+    showToast('សូមកំណត់ TELEGRAM_BOT_TOKEN លើ Render Environment ជាមុនសិន', 'error');
+    return;
+  }
+  const box = document.getElementById('webTelegramWidgetBox');
+  if (box) {
+    box.innerHTML = '';
+    const s = document.createElement('script');
+    s.async = true;
+    s.src = 'https://telegram.org/js/telegram-widget.js?22';
+    s.setAttribute('data-telegram-login', webTelegramBot);
+    s.setAttribute('data-size', 'large');
+    s.setAttribute('data-onauth', 'onWebTelegramAuth(user)');
+    s.setAttribute('data-request-access', 'write');
+    box.appendChild(s);
+  }
+  const m = document.getElementById('webTelegramModal');
+  if (m) m.style.display = 'flex';
+}
+function closeWebTelegramModal() {
+  const m = document.getElementById('webTelegramModal');
+  if (m) m.style.display = 'none';
+}
+async function onWebTelegramAuth(user) {
+  try {
+    const res = await fetch('/auth/telegram/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(user)
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error(data.detail || 'Telegram login failed');
+    closeWebTelegramModal();
+    await webLoadAuthState();
+    webPingStats(false);
+    showToast('ចូលគណនី Telegram ជោគជ័យ!', 'success');
+  } catch (e) {
+    showToast(e.message, 'error');
+  }
+}
+
+async function webLogout() {
+  await fetch('/api/auth/logout', { method: 'POST' });
+  await webLoadAuthState();
+  showToast('បានចាកចេញពីគណនី', 'info');
+}
+
+async function openWebMyKeysModal() {
+  const m = document.getElementById('webMyKeysModal');
+  const list = document.getElementById('webMyKeysList');
+  if (m) m.style.display = 'flex';
+  if (list) list.innerHTML = 'កំពុងទាញយក...';
+  try {
+    const res = await fetch('/api/my/orders');
+    const data = await res.json();
+    const orders = data.orders || [];
+    if (list) {
+      list.innerHTML = orders.length
+        ? orders.map(o => `<div style="padding:10px;border-bottom:1px solid rgba(255,255,255,0.08);">
+            <div><strong>${o.plan_name}</strong> (${o.status}) • HWID: <code>${o.hwid}</code></div>
+            <div>Key: <code>${o.license_key || '-'}</code> • Expires: ${o.expires_at || '-'}</div>
+          </div>`).join('')
+        : '<div style="color:#94a3b8;padding:12px;">មិនទាន់មានប្រវត្តិទិញ Key ទេ</div>';
+    }
+  } catch (e) {
+    if (list) list.innerHTML = 'បរាជ័យក្នុងការទាញយក';
+  }
+}
+function closeWebMyKeysModal() {
+  const m = document.getElementById('webMyKeysModal');
+  if (m) m.style.display = 'none';
+}
+
+async function claimFreeTrialFromWebUI() {
+  const btn = document.getElementById('btnWebClaimTrial');
+  if (btn) btn.disabled = true;
+  try {
+    if (!cachedLicenseStatus) await checkLicenseStatus();
+    const hwid = cachedLicenseStatus?.hwid || document.getElementById('machineHwidInput')?.value?.trim() || '';
+    const res = await fetch('/api/trial/claim', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ hwid })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error(data.detail || 'មិនអាចទទួល Free Trial បានទេ');
+    // Activate immediately on current server
+    await fetch('/api/license/activate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key: data.key })
+    });
+    const planPicker = document.getElementById('abaPlanPickerSection');
+    const qrDisplay = document.getElementById('abaQrDisplaySection');
+    if (planPicker) planPicker.style.display = 'none';
+    if (qrDisplay) qrDisplay.style.display = 'none';
+    showAbaPaymentSuccess(data);
+    webPingStats(false);
+  } catch (err) {
+    showToast(err.message, 'error');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+window.openWebEmailAuthModal = openWebEmailAuthModal;
+window.closeWebEmailAuthModal = closeWebEmailAuthModal;
+window.switchWebEmailTab = switchWebEmailTab;
+window.submitWebEmailAuth = submitWebEmailAuth;
+window.startWebGoogleLogin = startWebGoogleLogin;
+window.openWebTelegramModal = openWebTelegramModal;
+window.closeWebTelegramModal = closeWebTelegramModal;
+window.onWebTelegramAuth = onWebTelegramAuth;
+window.webLogout = webLogout;
+window.openWebMyKeysModal = openWebMyKeysModal;
+window.closeWebMyKeysModal = closeWebMyKeysModal;
+window.claimFreeTrialFromWebUI = claimFreeTrialFromWebUI;
+
+document.addEventListener('DOMContentLoaded', () => {
+  webLoadAuthState();
+  webPingStats(true);
+  webStartStatsStream();
+  setInterval(() => webPingStats(false), 30000);
+});
+
 // Global window attachments
 window.openLicenseModal = openLicenseModal;
 window.closeLicenseModal = closeLicenseModal;

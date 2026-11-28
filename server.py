@@ -78,10 +78,11 @@ download_manager.register_listener(broadcast_status_sync)
 async def lifespan(app: FastAPI):
     global ws_loop
     ws_loop = asyncio.get_running_loop()
-    try:
-        telegram_bot_service.start_background()
-    except Exception as e:
-        print(f"[Lifespan] Warning: Telegram bot failed to start: {e}")
+    if os.getenv("RENDER", "").strip().lower() != "true":
+        try:
+            telegram_bot_service.start_background()
+        except Exception as e:
+            print(f"[Lifespan] Warning: Telegram bot failed to start: {e}")
     yield
     try:
         telegram_bot_service.stop()
@@ -1852,8 +1853,18 @@ def free_port(port: int = 8899):
         pass
 
 
-if os.getenv("RENDER", "").strip().lower() == "true":
-    from portal_app import app  # noqa: F401
+# Mount unified Bakong, Trial, Auth, Counter & Admin APIs onto Full WebUI server
+from portal_app import portal_router, PORTAL_STATIC_DIR  # noqa: E402
+app.include_router(portal_router)
+app.mount("/portal-static", StaticFiles(directory=str(PORTAL_STATIC_DIR)), name="portal_static")
+
+
+@app.get("/store")
+async def serve_store_portal():
+    store_file = PORTAL_STATIC_DIR / "index.html"
+    if store_file.exists():
+        return FileResponse(str(store_file))
+    return {"message": "License Store UI not found."}
 
 
 if __name__ == "__main__":

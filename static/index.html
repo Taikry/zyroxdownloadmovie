@@ -154,6 +154,29 @@
       </div>
     </div>
 
+    <!-- Live Counter & Account Bar (Sign Up / Google / Telegram + Online Users) -->
+    <div id="webAccountCounterBar" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding:8px 20px;background:rgba(15,23,42,0.72);border-top:1px solid rgba(255,255,255,0.06);border-bottom:1px solid rgba(255,255,255,0.06);font-size:0.82rem;">
+      <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;color:#cbd5e1;">
+        <span><span style="color:#10b981;">●</span> Online: <strong id="webStatOnline" style="color:#fff;">1</strong></span>
+        <span>👥 Users: <strong id="webStatUsers" style="color:#fff;">0</strong></span>
+        <span>💎 VIP Sold: <strong id="webStatSold" style="color:#fbbf24;">0</strong></span>
+        <span>🎁 Trials: <strong id="webStatTrials" style="color:#38bdf8;">0</strong></span>
+        <span>👁 Visits: <strong id="webStatVisits" style="color:#fff;">0</strong></span>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+        <div id="webAuthLoggedOut" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+          <button type="button" onclick="openWebEmailAuthModal('register')" style="padding:6px 12px;border-radius:999px;border:none;cursor:pointer;background:linear-gradient(135deg,#f59e0b,#ea580c);color:#111827;font-weight:700;font-size:0.8rem;">Sign Up / Sign In</button>
+          <button type="button" onclick="startWebGoogleLogin()" style="padding:6px 12px;border-radius:999px;border:none;cursor:pointer;background:#fff;color:#0f172a;font-weight:700;font-size:0.8rem;">Google</button>
+          <button type="button" onclick="openWebTelegramModal()" style="padding:6px 12px;border-radius:999px;border:none;cursor:pointer;background:#229ed9;color:#fff;font-weight:700;font-size:0.8rem;">Telegram</button>
+        </div>
+        <div id="webAuthLoggedIn" style="display:none;align-items:center;gap:8px;">
+          <span id="webUserBadge" style="color:#34d399;font-weight:700;"></span>
+          <button type="button" onclick="openWebMyKeysModal()" style="padding:5px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);background:rgba(30,41,59,0.9);color:#fff;cursor:pointer;font-size:0.78rem;">My Keys</button>
+          <button type="button" onclick="webLogout()" style="padding:5px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);background:rgba(30,41,59,0.9);color:#cbd5e1;cursor:pointer;font-size:0.78rem;">Logout</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Row 2: Dedicated Platform & Category Quick Tabs -->
     <div class="nav-sub-row">
       <div class="subnav-container">
@@ -1142,6 +1165,17 @@
         <div id="licTabAbaView" class="lic-tab-view active">
           <!-- Step 1: Plan Picker -->
           <div id="abaPlanPickerSection">
+            <!-- Free 3-Day Trial Banner -->
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;border-radius:12px;background:linear-gradient(135deg,rgba(6,182,212,0.18),rgba(16,185,129,0.14));border:1px solid rgba(6,182,212,0.38);margin-bottom:14px;">
+              <div>
+                <div style="font-weight:700;color:#67e8f9;font-size:0.95rem;">🎁 សាកល្បងឥតគិតថ្លៃ ៣ ថ្ងៃ (Free 3-Day Trial — $0.00)</div>
+                <div style="font-size:0.8rem;color:#cbd5e1;">ចុចដើម្បីទទួល Key សាកល្បង ៣ ថ្ងៃ និងដោះសោភ្លាមៗ!</div>
+              </div>
+              <button type="button" class="btn btn-primary" id="btnWebClaimTrial" onclick="claimFreeTrialFromWebUI()" style="width:auto;padding:9px 14px;background:linear-gradient(135deg,#06b6d4,#10b981);color:#06121e;font-weight:700;">
+                ទទួល Free Trial 3 ថ្ងៃ
+              </button>
+            </div>
+
             <div class="aba-section-heading">
               <span class="material-symbols-outlined">stars</span>
               <h4>ជ្រើសរើសកញ្ចប់ VIP (ស្កេន ABA រួចចេញ Key ភ្លាមៗ)</h4>
@@ -1521,10 +1555,52 @@
     </div>
   </div>
 
+  <!-- Web Account Modals (Sign Up / Sign In / Telegram / My Keys) -->
+  <div id="webEmailAuthModal" class="modal-overlay" style="display:none;z-index:9999;">
+    <div class="modal-card" style="max-width:420px;padding:22px;">
+      <div class="modal-header" style="margin-bottom:14px;">
+        <div style="display:flex;gap:8px;">
+          <button type="button" id="webTabRegBtn" class="btn btn-primary" onclick="switchWebEmailTab('register')" style="padding:7px 12px;font-size:0.85rem;">Sign Up</button>
+          <button type="button" id="webTabLoginBtn" class="btn btn-secondary" onclick="switchWebEmailTab('login')" style="padding:7px 12px;font-size:0.85rem;">Sign In</button>
+        </div>
+        <button type="button" class="modal-close-btn" onclick="closeWebEmailAuthModal()"><span class="material-symbols-outlined">close</span></button>
+      </div>
+      <div style="display:grid;gap:10px;">
+        <div id="webAuthNameWrap">
+          <input type="text" id="webAuthName" placeholder="ឈ្មោះ (Name)" autocomplete="off" style="width:100%;padding:11px;border-radius:10px;background:#0f172a;border:1px solid rgba(255,255,255,0.15);color:#fff;" />
+        </div>
+        <input type="text" id="webAuthEmail" placeholder="Email" autocomplete="off" style="width:100%;padding:11px;border-radius:10px;background:#0f172a;border:1px solid rgba(255,255,255,0.15);color:#fff;" />
+        <input type="password" id="webAuthPass" placeholder="Password (min 6 chars)" autocomplete="new-password" style="width:100%;padding:11px;border-radius:10px;background:#0f172a;border:1px solid rgba(255,255,255,0.15);color:#fff;" />
+        <div id="webEmailAuthErr" style="color:#f87171;font-size:0.82rem;"></div>
+        <button type="button" id="btnWebEmailSubmit" class="btn btn-primary" onclick="submitWebEmailAuth()">ចុះឈ្មោះឥឡូវនេះ</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="webTelegramModal" class="modal-overlay" style="display:none;z-index:9999;">
+    <div class="modal-card" style="max-width:390px;padding:22px;text-align:center;">
+      <div class="modal-header" style="margin-bottom:10px;">
+        <h3 class="modal-title">ចូលគណនីតាម Telegram</h3>
+        <button type="button" class="modal-close-btn" onclick="closeWebTelegramModal()"><span class="material-symbols-outlined">close</span></button>
+      </div>
+      <div id="webTelegramWidgetBox" style="min-height:48px;display:grid;place-items:center;margin:14px 0;"></div>
+    </div>
+  </div>
+
+  <div id="webMyKeysModal" class="modal-overlay" style="display:none;z-index:9999;">
+    <div class="modal-card" style="max-width:650px;padding:22px;">
+      <div class="modal-header" style="margin-bottom:12px;">
+        <h3 class="modal-title">🔑 License Keys របស់ខ្ញុំ</h3>
+        <button type="button" class="modal-close-btn" onclick="closeWebMyKeysModal()"><span class="material-symbols-outlined">close</span></button>
+      </div>
+      <div id="webMyKeysList" style="max-height:320px;overflow-y:auto;font-size:0.85rem;"></div>
+    </div>
+  </div>
+
   <!-- Toast Notification Container -->
   <div id="toastContainer" class="toast-container"></div>
 
   <!-- App Script -->
-  <script src="/static/app.js?v=33.5"></script>
+  <script src="/static/app.js?v=34.0"></script>
 </body>
 </html>
